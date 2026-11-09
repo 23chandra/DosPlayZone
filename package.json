@@ -12,6 +12,15 @@
     "astro": "astro"
   },
   "dependencies": {
-    "astro": "^7.4.7"
+    "@emulatorjs/emulatorjs": "^4.2.3",
+    "@lucide/astro": "^1.70.0",
+    "astro": "^7.4.7",
+    "js-dos": "^8.5.3",
+    "nostalgist": "^0.23.0",
+    "v86": "^0.5.473"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "tailwindcss": "^4.3.5"
   }
 }

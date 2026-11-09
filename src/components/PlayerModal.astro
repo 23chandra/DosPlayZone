@@ -1,0 +1,165 @@
+---
+// PlayerModal.astro - Morphic Design System Compliant (100% Design.md & Fully Responsive)
+---
+
+<div id="player-modal" class="fixed inset-0 z-50 flex flex-col bg-[#000000] opacity-0 pointer-events-none transition-all duration-300">
+  <!-- Top Emulator Theater Bar -->
+  <header class="h-14 sm:h-16 px-2.5 sm:px-4 md:px-6 bg-[#212121] border-b border-[#e5e7eb]/15 flex items-center justify-between shrink-0">
+    <!-- Left: Game Info & Status -->
+    <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+      <button id="exit-player-btn" class="flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-[7px] bg-[#292929] hover:bg-[#333333] text-[#ffffff] border border-[#e5e7eb]/15 text-[11px] sm:text-[12px] font-medium transition-colors cursor-pointer shrink-0">
+        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
+        </svg>
+        <span>Exit</span>
+      </button>
+
+      <div class="h-4 w-[1px] bg-[#e5e7eb]/15 shrink-0 hidden xs:block"></div>
+
+      <div class="min-w-0">
+        <div class="flex items-center gap-1.5 sm:gap-2">
+          <h2 id="player-game-title" class="text-[12px] xs:text-[13px] sm:text-[14px] font-semibold text-[#ffffff] truncate max-w-[100px] xs:max-w-[150px] sm:max-w-[240px] md:max-w-md">
+            DOOM (1993)
+          </h2>
+          <!-- Tag / Badge 7px radius -->
+          <span id="player-system-badge" class="px-1.5 sm:px-2 py-0.5 rounded-[7px] bg-[#292929] text-[9px] sm:text-[10px] font-medium text-[#ffffff] border border-[#e5e7eb]/15 uppercase shrink-0">
+            MS-DOS
+          </span>
+        </div>
+        <div class="hidden sm:flex items-center gap-2 text-[11px] text-[#999999]">
+          <span class="flex items-center gap-1 text-[#ffffff]">
+            <span class="w-1.5 h-1.5 rounded-full bg-[#0075ff]"></span>
+            Active
+          </span>
+          <span>•</span>
+          <span id="player-fps">60 FPS</span>
+          <span>•</span>
+          <span id="player-res">320x200</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: Emulator Controls Toolbar (7px radius buttons) -->
+    <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+      <!-- CRT Scanline Toggle -->
+      <button id="toggle-crt-btn" class="p-1.5 sm:p-2 rounded-[7px] bg-[#292929] hover:bg-[#333333] text-[#999999] hover:text-[#ffffff] border border-[#e5e7eb]/15 transition-colors cursor-pointer" title="Toggle CRT Scanlines" aria-label="Toggle CRT Scanlines">
+        <svg class="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+        </svg>
+      </button>
+
+      <!-- Save State Button (Hidden on very narrow mobile, visible from sm:) -->
+      <button id="save-state-btn" class="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-[7px] bg-[#292929] hover:bg-[#333333] text-[#ffffff] border border-[#e5e7eb]/15 text-[12px] font-medium transition-colors cursor-pointer" title="Save State">
+        <svg class="w-4 h-4 text-[#0075ff]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/>
+        </svg>
+        <span>Save</span>
+      </button>
+
+      <!-- Load State Button (Hidden on very narrow mobile, visible from sm:) -->
+      <button id="load-state-btn" class="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-[7px] bg-[#292929] hover:bg-[#333333] text-[#ffffff] border border-[#e5e7eb]/15 text-[12px] font-medium transition-colors cursor-pointer" title="Load State">
+        <svg class="w-4 h-4 text-[#999999]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+        </svg>
+        <span>Load</span>
+      </button>
+
+      <!-- Reset Game Button -->
+      <button id="restart-game-btn" class="p-1.5 sm:p-2 rounded-[7px] bg-[#292929] hover:bg-[#333333] text-[#999999] hover:text-[#ffffff] border border-[#e5e7eb]/15 transition-colors cursor-pointer" title="Reboot Emulator" aria-label="Restart Emulator">
+        <svg class="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+        </svg>
+      </button>
+
+      <!-- Volume Mute/Unmute -->
+      <button id="toggle-audio-btn" class="p-1.5 sm:p-2 rounded-[7px] bg-[#292929] hover:bg-[#333333] text-[#999999] hover:text-[#ffffff] border border-[#e5e7eb]/15 transition-colors cursor-pointer" title="Toggle Sound" aria-label="Toggle Sound">
+        <svg class="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+        </svg>
+      </button>
+
+      <!-- Fullscreen Button -->
+      <button id="toggle-fullscreen-btn" class="p-1.5 sm:p-2 rounded-[7px] bg-[#292929] hover:bg-[#333333] text-[#999999] hover:text-[#ffffff] border border-[#e5e7eb]/15 transition-colors cursor-pointer" title="Toggle Fullscreen" aria-label="Toggle Fullscreen">
+        <svg class="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-5h-4m4 0v4m0 0l-5-5m-7 11l-5 5m0 0h4m-4 0v-4m16 4l-5-5m5 5v-4m0 4h-4"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Cinema Viewport -->
+  <main class="flex-1 relative flex items-center justify-center p-2 sm:p-4 md:p-6 bg-[#000000] overflow-hidden" id="viewport-container">
+    
+    <!-- Standard Screen Container (16px radius, #000000 void) -->
+    <div id="standard-screen" class="relative w-full max-w-5xl aspect-4/3 max-h-[calc(100vh-70px)] sm:max-h-[calc(100vh-100px)] bg-[#000000] rounded-[10px] sm:rounded-[16px] overflow-hidden border border-[#e5e7eb]/15 flex items-center justify-center">
+      <!-- Live WebAssembly Canvas -->
+      <canvas id="emulator-canvas" class="w-full h-full object-contain block focus:outline-none" tabindex="1"></canvas>
+      
+      <!-- Loading Overlay -->
+      <div id="emulator-loader" class="absolute inset-0 bg-[#000000]/95 flex flex-col items-center justify-center gap-3 sm:gap-4 z-30 p-4">
+        <div class="relative w-10 sm:w-12 h-10 sm:h-12">
+          <div class="absolute inset-0 rounded-full border-2 border-[#292929]"></div>
+          <div class="absolute inset-0 rounded-full border-2 border-[#0075ff] border-t-transparent animate-spin"></div>
+        </div>
+        <div class="text-center">
+          <h3 class="text-[13px] sm:text-[14px] font-semibold text-[#ffffff]" id="loader-status">
+            Booting WebAssembly Core...
+          </h3>
+          <p class="text-[11px] sm:text-[12px] text-[#999999] mt-1" id="loader-substatus">
+            Allocating memory & compiling pipeline
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Retro Nokia Mobile Phone Chassis (Displayed for Java J2ME) -->
+    <div id="nokia-mobile-screen" class="hidden relative w-full max-w-[270px] xs:max-w-[290px] sm:max-w-xs bg-[#212121] p-3 sm:p-4 rounded-[18px] sm:rounded-[24px] border border-[#e5e7eb]/15 flex flex-col items-center my-auto">
+      <div class="w-14 sm:w-16 h-1.5 rounded-[100px] bg-[#292929] mb-2 sm:mb-3"></div>
+
+      <!-- Phone LCD Screen Frame -->
+      <div class="w-full aspect-3/4 bg-[#000000] rounded-[10px] p-2 border border-[#e5e7eb]/15 overflow-hidden relative">
+        <canvas id="j2me-canvas" class="w-full h-full object-contain block bg-[#000000]"></canvas>
+      </div>
+
+      <div class="text-[9px] sm:text-[10px] font-medium tracking-[0.2em] text-[#737373] uppercase my-2 sm:my-3">
+        DOSPLAYZONE
+      </div>
+
+      <!-- Interactive Nokia Keypad Controls -->
+      <div class="w-full space-y-1.5 sm:space-y-2">
+        <div class="flex items-center justify-between px-1 sm:px-2">
+          <button class="nokia-btn px-2.5 sm:px-3 py-1.5 rounded-[7px] bg-[#292929] hover:bg-[#333333] text-[11px] font-medium text-[#ffffff] border border-[#e5e7eb]/15 active:scale-95 cursor-pointer touch-manipulation" data-key="soft1">
+            LSK
+          </button>
+          
+          <div class="grid grid-cols-3 gap-1">
+            <div></div>
+            <button class="nokia-btn w-6 xs:w-7 h-6 xs:h-7 rounded-[7px] bg-[#292929] hover:bg-[#333333] text-[#ffffff] flex items-center justify-center text-[10px] border border-[#e5e7eb]/15 active:scale-95 cursor-pointer touch-manipulation" data-key="up">▲</button>
+            <div></div>
+            <button class="nokia-btn w-6 xs:w-7 h-6 xs:h-7 rounded-[7px] bg-[#292929] hover:bg-[#333333] text-[#ffffff] flex items-center justify-center text-[10px] border border-[#e5e7eb]/15 active:scale-95 cursor-pointer touch-manipulation" data-key="left">◀</button>
+            <button class="nokia-btn w-6 xs:w-7 h-6 xs:h-7 rounded-[7px] bg-[#0075ff] text-[#ffffff] font-medium flex items-center justify-center text-[10px] active:scale-95 cursor-pointer touch-manipulation" data-key="fire">●</button>
+            <button class="nokia-btn w-6 xs:w-7 h-6 xs:h-7 rounded-[7px] bg-[#292929] hover:bg-[#333333] text-[#ffffff] flex items-center justify-center text-[10px] border border-[#e5e7eb]/15 active:scale-95 cursor-pointer touch-manipulation" data-key="right">▶</button>
+            <div></div>
+            <button class="nokia-btn w-6 xs:w-7 h-6 xs:h-7 rounded-[7px] bg-[#292929] hover:bg-[#333333] text-[#ffffff] flex items-center justify-center text-[10px] border border-[#e5e7eb]/15 active:scale-95 cursor-pointer touch-manipulation" data-key="down">▼</button>
+            <div></div>
+          </div>
+
+          <button class="nokia-btn px-2.5 sm:px-3 py-1.5 rounded-[7px] bg-[#292929] hover:bg-[#333333] text-[11px] font-medium text-[#ffffff] border border-[#e5e7eb]/15 active:scale-95 cursor-pointer touch-manipulation" data-key="soft2">
+            RSK
+          </button>
+        </div>
+
+        <div class="grid grid-cols-3 gap-1 sm:gap-1.5 px-1 sm:px-2 pt-1">
+          {['1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '0', '#'].map((k) => (
+            <button 
+              class="nokia-btn py-1 sm:py-1.5 rounded-[7px] bg-[#292929] hover:bg-[#333333] text-[11px] sm:text-[12px] font-medium text-[#ffffff] border border-[#e5e7eb]/15 flex flex-col items-center active:scale-95 transition-all cursor-pointer touch-manipulation"
+              data-key={k}
+            >
+              <span>{k}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  </main>
+</div>

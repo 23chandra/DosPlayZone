@@ -1,0 +1,321 @@
+---
+// Sidebar.astro - Morphic Design System Compliant (100% Design.md & Multi-Page Navigation)
+interface Props {
+  activePage?: 'home' | 'library' | 'about';
+}
+
+const { activePage = 'home' } = Astro.props;
+---
+
+<!-- Mobile Drawer Backdrop Overlay -->
+<div 
+  id="sidebar-backdrop" 
+  class="fixed inset-0 bg-[#000000]/80 backdrop-blur-xs z-40 hidden md:hidden transition-opacity cursor-pointer"
+  aria-hidden="true"
+></div>
+
+<aside 
+  id="app-sidebar" 
+  class="fixed left-0 top-0 bottom-0 w-72 max-w-[85vw] md:w-64 bg-[#000000] border-r border-[#e5e7eb]/15 z-50 flex flex-col justify-between transition-all duration-300 -translate-x-full md:translate-x-0 select-none overflow-visible"
+>
+  <!-- 1. TOP PINNED HEADER (shrink-0) -->
+  <div class="sidebar-header h-16 flex items-center justify-between px-4 border-b border-[#e5e7eb]/15 shrink-0 relative overflow-visible">
+    <!-- Logo Link with Tooltip in Collapsed Mode -->
+    <div class="nav-tooltip-trigger relative flex items-center">
+      <a href="/" id="sidebar-logo-link" class="flex items-center gap-3 group/logo" title="DosPlayZone Home">
+        <!-- Prominent Morphic Controller Logo Mark (40x40) -->
+        <div class="w-10 h-10 rounded-[10px] bg-[#0075ff] hover:brightness-110 flex items-center justify-center text-white shrink-0 shadow-lg shadow-[#0075ff]/30 border border-white/20 transition-transform group-hover/logo:scale-105">
+          <!-- Retro Gamepad Controller SVG -->
+          <svg class="w-6 h-6 fill-current" viewBox="0 0 24 24">
+            <path d="M17 5H7a6 6 0 0 0-6 6v3a4 4 0 0 0 7.8 1.25L10 13h4l1.2 2.25A4 4 0 0 0 23 14v-3a6 6 0 0 0-6-6zm-8 7H7v2H5v-2H3v-2h2V8h2v2h2v2zm6.5-1a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm2.5 3a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z"/>
+          </svg>
+        </div>
+        
+        <!-- High-Contrast Bold Wordmark -->
+        <div class="sidebar-text min-w-0">
+          <span class="text-[17px] font-black tracking-tight text-[#ffffff] block leading-none">
+            DOSPLAY<span class="text-[#0075ff]">ZONE</span>
+          </span>
+          <span class="text-[9px] font-semibold text-[#999999] tracking-[0.14em] uppercase mt-1 block">
+            Retro Web Console
+          </span>
+        </div>
+      </a>
+      <div class="nav-tooltip fixed left-[82px] py-1.5 px-3 rounded-[7px] bg-[#212121] border border-[#e5e7eb]/15 text-[#ffffff] text-[12px] font-medium shadow-2xl pointer-events-none opacity-0 invisible transition-all duration-200 z-50 whitespace-nowrap flex items-center gap-2">
+        <span>DOSPLAYZONE</span>
+        <span class="text-[10px] text-[#0075ff]">Home</span>
+      </div>
+    </div>
+    
+    <!-- Action Buttons Container -->
+    <div class="flex items-center gap-1 shrink-0">
+      <!-- Desktop Collapse Button (Transforms into Edge Toggle Pill when collapsed) -->
+      <button 
+        id="collapse-sidebar-btn" 
+        class="hidden md:flex text-[#999999] hover:text-[#ffffff] p-2 rounded-[7px] hover:bg-[#212121] transition-all cursor-pointer shrink-0" 
+        title="Toggle sidebar (Ctrl+B)"
+        aria-label="Toggle sidebar width"
+      >
+        <svg id="collapse-chevron-icon" class="w-4 h-4 transition-transform duration-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 19l-7-7 7-7m8 14l-7-7 7-7"/>
+        </svg>
+      </button>
+
+      <!-- Mobile Close Drawer Button -->
+      <button 
+        id="close-mobile-sidebar-btn" 
+        class="md:hidden text-[#999999] hover:text-[#ffffff] p-2 rounded-[7px] hover:bg-[#212121] transition-colors cursor-pointer shrink-0" 
+        title="Close menu"
+        aria-label="Close navigation drawer"
+      >
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- 2. MIDDLE SCROLLABLE NAVIGATION AREA (flex-1 overflow-y-auto no-scrollbar) -->
+  <div class="flex-1 overflow-y-auto no-scrollbar py-2.5 px-3 space-y-1">
+    
+    <!-- Search in Sidebar -->
+    <div class="pb-2">
+      <!-- Expanded Search Input -->
+      <div class="sidebar-expanded-only relative">
+        <svg class="w-4.5 h-4.5 text-[#999999] absolute left-3 top-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+        </svg>
+        <input 
+          type="text" 
+          placeholder="Search games..." 
+          class="w-full bg-[#212121] text-[13px] text-[#ffffff] placeholder-[#999999] pl-9.5 pr-3 py-1.5 rounded-[7px] border border-[#e5e7eb]/15 focus:outline-none focus:border-[#0075ff] transition-colors"
+          id="global-search-input"
+        />
+      </div>
+
+      <!-- Collapsed Search Icon Trigger with Tooltip -->
+      <div class="sidebar-collapsed-only hidden nav-tooltip-trigger relative justify-center">
+        <button 
+          id="collapsed-search-btn"
+          class="w-11 h-10 rounded-[7px] bg-[#212121] hover:bg-[#292929] text-[#999999] hover:text-[#ffffff] border border-[#e5e7eb]/15 flex items-center justify-center transition-colors cursor-pointer"
+          title="Search games"
+        >
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+          </svg>
+        </button>
+        <div class="nav-tooltip fixed left-[82px] py-1.5 px-3 rounded-[7px] bg-[#212121] border border-[#e5e7eb]/15 text-[#ffffff] text-[12px] font-medium shadow-2xl pointer-events-none opacity-0 invisible transition-all duration-200 z-50 whitespace-nowrap flex items-center gap-2">
+          <span>Search Library</span>
+          <span class="text-[10px] text-[#737373]">Shortcut /</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Navigation List with High-Visibility Icons & Rich Tooltips -->
+    <nav class="space-y-0.5">
+      
+      <!-- Home Link -->
+      <div class="nav-tooltip-trigger relative">
+        <a 
+          href="/" 
+          class={`sidebar-nav-link sidebar-item-container flex items-center gap-3.5 px-3 py-2 rounded-[7px] transition-all ${
+            activePage === 'home' 
+              ? 'bg-[#292929] text-[#ffffff] border border-[#e5e7eb]/15 shadow-xs' 
+              : 'text-[#999999] hover:text-[#ffffff] hover:bg-[#212121]'
+          }`}
+        >
+          <svg class={`w-5 h-5 shrink-0 ${activePage === 'home' ? 'text-[#0075ff]' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/>
+          </svg>
+          <span class="text-[14px] font-medium sidebar-text">Home</span>
+          {activePage === 'home' && (
+            <span class="w-1.5 h-1.5 rounded-full bg-[#0075ff] sidebar-expanded-only shrink-0 ml-auto shadow-sm shadow-[#0075ff]/50"></span>
+          )}
+        </a>
+        <div class="nav-tooltip fixed left-[82px] py-1.5 px-3 rounded-[7px] bg-[#212121] border border-[#e5e7eb]/15 text-[#ffffff] text-[12px] font-medium shadow-2xl pointer-events-none opacity-0 invisible transition-all duration-200 z-50 whitespace-nowrap flex items-center gap-2">
+          <span>Home</span>
+          <span class="text-[10px] text-[#737373]">Featured Hub</span>
+        </div>
+      </div>
+
+      <!-- Active Game Library Link -->
+      <div class="nav-tooltip-trigger relative">
+        <a 
+          href="/library" 
+          class={`sidebar-nav-link sidebar-item-container flex items-center justify-between px-3 py-2 rounded-[7px] transition-all ${
+            activePage === 'library' 
+              ? 'bg-[#292929] text-[#ffffff] border border-[#e5e7eb]/15 shadow-xs' 
+              : 'text-[#999999] hover:text-[#ffffff] hover:bg-[#212121]'
+          }`}
+        >
+          <div class="flex items-center gap-3.5">
+            <svg class={`w-5 h-5 shrink-0 ${activePage === 'library' ? 'text-[#0075ff]' : ''}`} fill="currentColor" viewBox="0 0 24 24">
+              <path d="M4 4h7v7H4V4zm0 9h7v7H4v-7zm9-9h7v7h-7V4zm0 9h7v7h-7v-7z"/>
+            </svg>
+            <span class="text-[14px] font-medium sidebar-text">Game Library</span>
+          </div>
+          {activePage === 'library' && (
+            <span class="w-1.5 h-1.5 rounded-full bg-[#0075ff] sidebar-expanded-only shrink-0 shadow-sm shadow-[#0075ff]/50"></span>
+          )}
+        </a>
+        <div class="nav-tooltip fixed left-[82px] py-1.5 px-3 rounded-[7px] bg-[#212121] border border-[#e5e7eb]/15 text-[#ffffff] text-[12px] font-medium shadow-2xl pointer-events-none opacity-0 invisible transition-all duration-200 z-50 whitespace-nowrap flex items-center gap-2">
+          <span>Game Library</span>
+          <span class="text-[10px] text-[#0075ff]">Full Catalog</span>
+        </div>
+      </div>
+
+      <!-- Direct Upload Action in Sidebar -->
+      <div class="nav-tooltip-trigger relative">
+        <button id="sidebar-upload-btn" class="w-full sidebar-item-container flex items-center justify-between px-3 py-2 rounded-[7px] text-[#999999] hover:text-[#ffffff] hover:bg-[#212121] transition-all cursor-pointer text-left">
+          <div class="flex items-center gap-3.5">
+            <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+            </svg>
+            <span class="text-[14px] font-medium sidebar-text">Upload ROM</span>
+          </div>
+          <span class="sidebar-expanded-only text-[10px] font-medium px-1.5 py-0.5 rounded-[7px] bg-[#212121] text-[#999999] border border-[#e5e7eb]/15 shrink-0">Drop</span>
+        </button>
+        <div class="nav-tooltip fixed left-[82px] py-1.5 px-3 rounded-[7px] bg-[#212121] border border-[#e5e7eb]/15 text-[#ffffff] text-[12px] font-medium shadow-2xl pointer-events-none opacity-0 invisible transition-all duration-200 z-50 whitespace-nowrap flex items-center gap-2">
+          <span>Upload Custom ROM</span>
+          <span class="text-[10px] text-[#0075ff]">Drag & Drop</span>
+        </div>
+      </div>
+
+      <!-- Section Divider -->
+      <div class="pt-2 pb-1">
+        <div class="border-t border-[#e5e7eb]/15"></div>
+      </div>
+      
+      <!-- Systems Category Header -->
+      <div class="px-3 py-1 text-[10px] font-semibold text-[#737373] uppercase tracking-[0.12em] sidebar-text">
+        Systems
+      </div>
+
+      <!-- System 1: PlayStation 1 (PSX) -->
+      <div class="nav-tooltip-trigger relative">
+        <a href="/library?system=ps1" class="lib-filter-btn sidebar-nav-link sidebar-item-container w-full flex items-center gap-3.5 px-3 py-2 rounded-[7px] text-[#999999] hover:text-[#ffffff] hover:bg-[#212121] transition-all cursor-pointer text-left" data-system="ps1">
+          <!-- Gamepad icon 22px -->
+          <svg class="w-5.5 h-5.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 6H9M6 9h12a3 3 0 013 3v4a3 3 0 01-3 3H6a3 3 0 01-3-3v-4a3 3 0 013-3zm0 4h.01M9 13h.01M15 13h.01M18 13h.01"/>
+          </svg>
+          <span class="text-[14px] font-normal sidebar-text">PlayStation 1</span>
+        </a>
+        <div class="nav-tooltip fixed left-[82px] py-1.5 px-3 rounded-[7px] bg-[#212121] border border-[#e5e7eb]/15 text-[#ffffff] text-[12px] font-medium shadow-2xl pointer-events-none opacity-0 invisible transition-all duration-200 z-50 whitespace-nowrap flex items-center gap-2">
+          <span>PlayStation 1</span>
+          <span class="text-[10px] text-[#737373]">PSX Core</span>
+        </div>
+      </div>
+
+      <!-- System 2: MS-DOS -->
+      <div class="nav-tooltip-trigger relative">
+        <a href="/library?system=dos" class="lib-filter-btn sidebar-nav-link sidebar-item-container w-full flex items-center gap-3.5 px-3 py-2 rounded-[7px] text-[#999999] hover:text-[#ffffff] hover:bg-[#212121] transition-all cursor-pointer text-left" data-system="dos">
+          <!-- Terminal icon 20px -->
+          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+          </svg>
+          <span class="text-[14px] font-normal sidebar-text">MS-DOS</span>
+        </a>
+        <div class="nav-tooltip fixed left-[82px] py-1.5 px-3 rounded-[7px] bg-[#212121] border border-[#e5e7eb]/15 text-[#ffffff] text-[12px] font-medium shadow-2xl pointer-events-none opacity-0 invisible transition-all duration-200 z-50 whitespace-nowrap flex items-center gap-2">
+          <span>MS-DOS</span>
+          <span class="text-[10px] text-[#737373]">DOSBox Pure</span>
+        </div>
+      </div>
+
+      <!-- System 3: Java (J2ME) -->
+      <div class="nav-tooltip-trigger relative">
+        <a href="/library?system=java" class="lib-filter-btn sidebar-nav-link sidebar-item-container w-full flex items-center gap-3.5 px-3 py-2 rounded-[7px] text-[#999999] hover:text-[#ffffff] hover:bg-[#212121] transition-all cursor-pointer text-left" data-system="java">
+          <!-- Mobile phone icon 20px -->
+          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"/>
+          </svg>
+          <span class="text-[14px] font-normal sidebar-text">Java (J2ME)</span>
+        </a>
+        <div class="nav-tooltip fixed left-[82px] py-1.5 px-3 rounded-[7px] bg-[#212121] border border-[#e5e7eb]/15 text-[#ffffff] text-[12px] font-medium shadow-2xl pointer-events-none opacity-0 invisible transition-all duration-200 z-50 whitespace-nowrap flex items-center gap-2">
+          <span>Java (J2ME)</span>
+          <span class="text-[10px] text-[#737373]">Nokia MIDP</span>
+        </div>
+      </div>
+
+      <!-- System 4: Windows 95 -->
+      <div class="nav-tooltip-trigger relative">
+        <a href="/library?system=win95" class="lib-filter-btn sidebar-nav-link sidebar-item-container w-full flex items-center gap-3.5 px-3 py-2 rounded-[7px] text-[#999999] hover:text-[#ffffff] hover:bg-[#212121] transition-all cursor-pointer text-left" data-system="win95">
+          <!-- Windows 4-pane icon 20px -->
+          <svg class="w-5 h-5 shrink-0" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M3 4.5l7-1v7.5H3V4.5zm8.5-1.2l9.5-1.3v8.8h-9.5V3.3zM3 13h7v7.5l-7-1V13zm8.5 0h9.5v8.8l-9.5-1.3V13z"/>
+          </svg>
+          <span class="text-[14px] font-normal sidebar-text">Windows 95</span>
+        </a>
+        <div class="nav-tooltip fixed left-[82px] py-1.5 px-3 rounded-[7px] bg-[#212121] border border-[#e5e7eb]/15 text-[#ffffff] text-[12px] font-medium shadow-2xl pointer-events-none opacity-0 invisible transition-all duration-200 z-50 whitespace-nowrap flex items-center gap-2">
+          <span>Windows 95</span>
+          <span class="text-[10px] text-[#737373]">v86 Virtual PC</span>
+        </div>
+      </div>
+
+      <!-- System 5: Windows XP -->
+      <div class="nav-tooltip-trigger relative">
+        <a href="/library?system=winxp" class="lib-filter-btn sidebar-nav-link sidebar-item-container w-full flex items-center gap-3.5 px-3 py-2 rounded-[7px] text-[#999999] hover:text-[#ffffff] hover:bg-[#212121] transition-all cursor-pointer text-left" data-system="winxp">
+          <!-- Monitor icon 20px -->
+          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+          </svg>
+          <span class="text-[14px] font-normal sidebar-text">Windows XP</span>
+        </a>
+        <div class="nav-tooltip fixed left-[82px] py-1.5 px-3 rounded-[7px] bg-[#212121] border border-[#e5e7eb]/15 text-[#ffffff] text-[12px] font-medium shadow-2xl pointer-events-none opacity-0 invisible transition-all duration-200 z-50 whitespace-nowrap flex items-center gap-2">
+          <span>Windows XP</span>
+          <span class="text-[10px] text-[#737373]">x86 VM & Boxedwine</span>
+        </div>
+      </div>
+    </nav>
+  </div>
+
+  <!-- 3. BOTTOM PINNED FOOTER (shrink-0, ALWAYS VISIBLE) -->
+  <div class="sidebar-footer p-2.5 border-t border-[#e5e7eb]/15 shrink-0 space-y-1 bg-[#000000] z-20">
+    
+    <!-- Controls & Settings Button -->
+    <div class="nav-tooltip-trigger relative w-full flex justify-center md:block">
+      <button 
+        id="open-controls-btn" 
+        class="sidebar-nav-link sidebar-item-container w-full flex items-center gap-3.5 px-3 py-2 rounded-[7px] text-[#999999] hover:text-[#ffffff] hover:bg-[#212121] transition-all cursor-pointer" 
+        title="Configure controls and emulator settings"
+      >
+        <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+        </svg>
+        <span class="text-[14px] font-medium sidebar-text">Controls & Settings</span>
+      </button>
+      <div class="nav-tooltip fixed left-[82px] py-1.5 px-3 rounded-[7px] bg-[#212121] border border-[#e5e7eb]/15 text-[#ffffff] text-[12px] font-medium shadow-2xl pointer-events-none opacity-0 invisible transition-all duration-200 z-50 whitespace-nowrap flex items-center gap-2">
+        <span>Controls & Shaders</span>
+        <span class="text-[10px] text-[#0075ff]">Settings</span>
+      </div>
+    </div>
+
+    <!-- About Us Page Link (Replaces Bottom Toggle) -->
+    <div class="nav-tooltip-trigger relative w-full flex justify-center md:block">
+      <a 
+        href="/about" 
+        class={`sidebar-nav-link sidebar-item-container w-full flex items-center justify-between px-3 py-2 rounded-[7px] transition-all ${
+          activePage === 'about'
+            ? 'bg-[#292929] text-[#ffffff] border border-[#e5e7eb]/15 shadow-xs'
+            : 'text-[#999999] hover:text-[#ffffff] hover:bg-[#212121]'
+        }`}
+        title="About DosPlayZone"
+      >
+        <div class="flex items-center gap-3.5">
+          <svg class={`w-5 h-5 shrink-0 ${activePage === 'about' ? 'text-[#0075ff]' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+          </svg>
+          <span class="text-[14px] font-medium sidebar-text">About Us</span>
+        </div>
+        {activePage === 'about' && (
+          <span class="w-1.5 h-1.5 rounded-full bg-[#0075ff] sidebar-expanded-only shrink-0 shadow-sm shadow-[#0075ff]/50"></span>
+        )}
+      </a>
+      <div class="nav-tooltip fixed left-[82px] py-1.5 px-3 rounded-[7px] bg-[#212121] border border-[#e5e7eb]/15 text-[#ffffff] text-[12px] font-medium shadow-2xl pointer-events-none opacity-0 invisible transition-all duration-200 z-50 whitespace-nowrap flex items-center gap-2">
+        <span>About Us</span>
+        <span class="text-[10px] text-[#0075ff]">Mission & Tech</span>
+      </div>
+    </div>
+
+  </div>
+</aside>

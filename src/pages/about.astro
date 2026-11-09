@@ -1,0 +1,338 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Sidebar from '../components/Sidebar.astro';
+import TopNav from '../components/TopNav.astro';
+import UploadModal from '../components/UploadModal.astro';
+import PlayerModal from '../components/PlayerModal.astro';
+import ControlsModal from '../components/ControlsModal.astro';
+import ToastNotification from '../components/ToastNotification.astro';
+
+// System Architecture Details
+const architectures = [
+  {
+    name: 'PlayStation 1 (PSX)',
+    engine: 'Rust / C++ WebAssembly Core',
+    specs: 'MIPS R3000A (33.8 MHz) • WebGL 3D Rasterizer • 24-Channel SPU',
+    description: 'Hardware-accurate Sony PlayStation emulation executing geometry transformations and CD-ROM sector streaming directly in your browser with dual-analog gamepad support.',
+    icon: `<svg class="w-6 h-6 text-[#0075ff]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 6H9M6 9h12a3 3 0 013 3v4a3 3 0 01-3 3H6a3 3 0 01-3-3v-4a3 3 0 013-3zm0 4h.01M9 13h.01M15 13h.01M18 13h.01"/></svg>`
+  },
+  {
+    name: 'MS-DOS Pure Engine',
+    engine: 'DOSBox Pure WASM Virtualizer',
+    specs: 'x86 Dynamic Recompiler • Sound Blaster 16 • AdLib OPL3 Synth',
+    description: 'Complete IBM PC compatible runtime booting 16-bit real mode and 32-bit protected mode DOS executables with automatic memory allocation and virtual drive mounting.',
+    icon: `<svg class="w-6 h-6 text-[#0075ff]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>`
+  },
+  {
+    name: 'Java (J2ME) Mobile Virtualizer',
+    engine: 'MIDP 2.0 / CLDC 1.1 Bytecode Interpreter',
+    specs: 'Nokia 3310 / N73 Profile • Web Audio Synthesizer • Keypad Click Tone',
+    description: 'Brings pre-smartphone mobile gaming back to life with a tactile virtual Nokia keypad, low-latency audio synthesizers, and portrait mobile canvas scaling.',
+    icon: `<svg class="w-6 h-6 text-[#0075ff]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>`
+  },
+  {
+    name: 'Windows 95 & XP Live Machines',
+    engine: 'v86 x86 Hardware PC Virtualizer',
+    specs: 'SeaBIOS • 128MB WASM Memory • Real IDE Disk Virtualization',
+    description: 'True hardware-level virtual machines booting original Windows operating systems with Start Menu, 3D Pinball, Paint, and retro Win32 executable compatibility.',
+    icon: `<svg class="w-6 h-6 text-[#0075ff]" fill="currentColor" viewBox="0 0 24 24"><path d="M3 4.5l7-1v7.5H3V4.5zm8.5-1.2l9.5-1.3v8.8h-9.5V3.3zM3 13h7v7.5l-7-1V13zm8.5 0h9.5v8.8l-9.5-1.3V13z"/></svg>`
+  }
+];
+
+// Architectural Pillars
+const pillars = [
+  {
+    title: '100% Client-Side Privacy',
+    badge: 'Zero Telemetry',
+    description: 'All games and uploaded ROMs execute entirely within your browser memory thread. No personal gameplay data or backup files are ever sent to remote servers.',
+    icon: `<svg class="w-5 h-5 text-[#0075ff]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>`
+  },
+  {
+    title: 'Zero Plugins or Installers',
+    badge: 'WebAssembly Native',
+    description: 'Powered by modern WebAssembly and Web Audio standards. No Java plugins, Flash extensions, or binary installations required on any operating system.',
+    icon: `<svg class="w-5 h-5 text-[#0075ff]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>`
+  },
+  {
+    title: 'Universal Controller Ready',
+    badge: 'Gamepad API',
+    description: 'Seamlessly recognizes USB and Bluetooth controllers (Xbox, PlayStation, 8BitDo) alongside fully remappable keyboard controls with zero input lag.',
+    icon: `<svg class="w-5 h-5 text-[#0075ff]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 4a2 2 0 114 0v1a1 1 0 001 1h3a1 1 0 011 1v3a1 1 0 01-1 1h-1a2 2 0 100 4h1a1 1 0 011 1v3a1 1 0 01-1 1h-3a1 1 0 01-1-1v-1a2 2 0 10-4 0v1a1 1 0 01-1 1H7a1 1 0 01-1-1v-3a1 1 0 00-1-1H4a2 2 0 110-4h1a1 1 0 001-1V7a1 1 0 011-1h3a1 1 0 001-1V4z"/></svg>`
+  },
+  {
+    title: 'IndexedDB Memory Cards',
+    badge: 'Offline Saves',
+    description: 'Save states and virtual memory card snapshots persist safely inside your browser IndexedDB storage and can be exported as a zip archive at any time.',
+    icon: `<svg class="w-5 h-5 text-[#0075ff]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/></svg>`
+  }
+];
+
+// FAQs
+const faqs = [
+  {
+    q: 'How does in-browser emulation work without lag?',
+    a: 'DOSPLAYZONE compiles battle-tested C, C++, and Rust emulation cores directly into high-performance WebAssembly (WASM). WebAssembly runs near native CPU speeds inside modern browser sandboxes, utilizing WebGL hardware shaders and the low-latency Web Audio API.'
+  },
+  {
+    q: 'Can I play my own custom game backups and ROM files?',
+    a: 'Yes. Use the "Upload Custom ROM" button anywhere on the platform or drag and drop any supported format (.iso, .bin, .cue, .zip, .exe, .jar, .img). The emulator detects the system architecture automatically and boots it locally.'
+  },
+  {
+    q: 'Are my save files and memory cards kept safe?',
+    a: 'All game progression, save states, and PS1 memory card snapshots are stored inside your browser IndexedDB storage. You can backup or restore all your saves via the Controls & Settings panel.'
+  },
+  {
+    q: 'What is the Morphic Design System?',
+    a: 'Morphic is our strict achromatic design language inspired by modern developer platforms like Linear and Vercel. It prioritizes pure black #000000 canvas, refined gray surfaces (#212121 / #292929), high-contrast typography, and a single electric blue (#0075ff) accent without ads or distractions.'
+  }
+];
+---
+
+<Layout title="About Us — DOSPLAYZONE In-Browser Retro Console">
+	<!-- Left Navigation Sidebar & Mobile Drawer (About Active) -->
+	<Sidebar activePage="about" />
+
+	<!-- Main App Shell -->
+	<div id="app-shell" class="pl-0 md:pl-64 min-h-screen bg-[#000000] text-[#ffffff] transition-all duration-300">
+		<main class="max-w-[1440px] mx-auto p-3.5 sm:p-5 md:p-6 lg:p-8 space-y-12 sm:space-y-16">
+			<!-- Top Header Nav -->
+			<TopNav />
+
+			<!-- Dedicated Header with Breadcrumbs & Morphic Two-Tone Headline -->
+			<section class="mt-2">
+				<!-- Breadcrumbs -->
+				<div class="flex items-center gap-2 text-[12px] text-[#737373] mb-3">
+					<a href="/" class="hover:text-[#ffffff] transition-colors">Home</a>
+					<span>/</span>
+					<span class="text-[#ffffff]">About Us</span>
+				</div>
+
+				<div class="flex flex-col md:flex-row items-start md:items-end justify-between gap-4 sm:gap-6 pb-6 border-b border-[#e5e7eb]/15">
+					<div>
+						<!-- Morphic Two-Tone Headline -->
+						<h1 class="text-[26px] xs:text-[34px] sm:text-[44px] md:text-[52px] font-bold text-[#ffffff] tracking-[-1px] xs:tracking-[-1.8px] sm:tracking-[-2.6px] md:tracking-[-3.2px] leading-[1.15] block">
+							About DOSPLAYZONE
+						</h1>
+						<span class="text-[26px] xs:text-[34px] sm:text-[44px] md:text-[52px] font-bold text-[#999999] tracking-[-1px] xs:tracking-[-1.8px] sm:tracking-[-2.6px] md:tracking-[-3.2px] leading-[1.15] block">
+							Preserving Retro Gaming in WebAssembly
+						</span>
+						<p class="text-[13px] sm:text-[14px] text-[#999999] leading-[1.5] tracking-[-0.14px] mt-2 font-normal max-w-2xl">
+							An open web initiative dedicated to video game historical preservation. Run classic PlayStation, MS-DOS, Java J2ME, and vintage Windows operating systems directly in your browser with zero installations.
+						</p>
+					</div>
+
+					<!-- Direct Game Library CTA Button -->
+					<a 
+						href="/library"
+						class="bg-[#0075ff] hover:brightness-110 text-[#ffffff] text-[13px] sm:text-[14px] font-medium rounded-[7px] px-4 py-2.5 transition-all flex items-center gap-2 cursor-pointer shrink-0 shadow-sm shadow-[#0075ff]/20 self-start md:self-auto"
+					>
+						<svg class="w-4 h-4 fill-current" viewBox="0 0 24 24">
+							<path d="M4 4h7v7H4V4zm0 9h7v7H4v-7zm9-9h7v7h-7V4zm0 9h7v7h-7v-7z"/>
+						</svg>
+						<span>Open Game Library</span>
+					</a>
+				</div>
+			</section>
+
+			<!-- SECTION 1: KEY PLATFORM METRICS -->
+			<section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+				<div class="bg-[#212121] border border-[#e5e7eb]/15 rounded-[10px] p-4 text-center sm:text-left">
+					<span class="text-[24px] sm:text-[32px] font-bold text-[#ffffff] tracking-tight block">5 Cores</span>
+					<span class="text-[12px] text-[#999999] mt-0.5 block font-normal">PS1, DOS, Java, Win95, WinXP</span>
+				</div>
+				<div class="bg-[#212121] border border-[#e5e7eb]/15 rounded-[10px] p-4 text-center sm:text-left">
+					<span class="text-[24px] sm:text-[32px] font-bold text-[#0075ff] tracking-tight block">100% Client-Side</span>
+					<span class="text-[12px] text-[#999999] mt-0.5 block font-normal">Zero ROM files sent to servers</span>
+				</div>
+				<div class="bg-[#212121] border border-[#e5e7eb]/15 rounded-[10px] p-4 text-center sm:text-left">
+					<span class="text-[24px] sm:text-[32px] font-bold text-[#22c55e] tracking-tight block">0s Setup</span>
+					<span class="text-[12px] text-[#999999] mt-0.5 block font-normal">Instant WebAssembly boot</span>
+				</div>
+				<div class="bg-[#212121] border border-[#e5e7eb]/15 rounded-[10px] p-4 text-center sm:text-left">
+					<span class="text-[24px] sm:text-[32px] font-bold text-[#ffffff] tracking-tight block">IndexedDB</span>
+					<span class="text-[12px] text-[#999999] mt-0.5 block font-normal">Persistent memory cards & saves</span>
+				</div>
+			</section>
+
+			<!-- SECTION 2: THE PRESERVATION MISSION -->
+			<section class="p-5 sm:p-8 rounded-[16px] bg-[#212121] border border-[#e5e7eb]/15 space-y-4">
+				<div class="flex items-center gap-2">
+					<span class="px-2.5 py-0.5 rounded-[100px] bg-[#0075ff]/20 text-[10px] font-semibold text-[#0075ff] uppercase tracking-wider">
+						Our Philosophy
+					</span>
+					<span class="text-[12px] text-[#737373]">Digital Heritage & Access</span>
+				</div>
+
+				<h2 class="text-[22px] xs:text-[26px] sm:text-[30px] font-bold text-[#ffffff] tracking-tight leading-[1.2]">
+					Why We Built DOSPLAYZONE
+				</h2>
+
+				<p class="text-[13px] sm:text-[14px] text-[#999999] leading-[1.7] max-w-4xl font-normal">
+					Classic video games and vintage operating systems represent profound technological and artistic milestones. Yet as hardware decays, optical discs degrade, and proprietary digital storefronts go offline, vast portions of gaming history are at risk of vanishing.
+				</p>
+
+				<p class="text-[13px] sm:text-[14px] text-[#999999] leading-[1.7] max-w-4xl font-normal">
+					<strong>DOSPLAYZONE</strong> bridges this gap by harnessing modern standards—specifically WebAssembly, WebGL, Web Audio, and the Gamepad API—to bring full retro hardware stacks directly to your browser. No sketchy binary executables, no invasive adware, and no paywalls. Just pure, uncompromised emulation engineered with privacy and accessibility as first principles.
+				</p>
+			</section>
+
+			<!-- SECTION 3: UNDER THE HOOD: EMULATION ENGINES -->
+			<section class="space-y-4">
+				<div class="pb-3 border-b border-[#e5e7eb]/15">
+					<h2 class="text-[20px] xs:text-[24px] sm:text-[28px] font-bold text-[#ffffff] tracking-tight leading-[1.2]">
+						Under the Hood: Virtual Architectures
+					</h2>
+					<p class="text-[13px] text-[#999999] mt-1 font-normal">
+						Detailed breakdown of the WebAssembly virtual machine cores powering DosPlayZone
+					</p>
+				</div>
+
+				<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+					{architectures.map((arch) => (
+						<div class="bg-[#212121] border border-[#e5e7eb]/15 rounded-[10px] p-5 flex flex-col justify-between hover:border-[#e5e7eb]/30 transition-colors">
+							<div>
+								<div class="flex items-center justify-between mb-3">
+									<div class="w-10 h-10 rounded-[8px] bg-[#292929] flex items-center justify-center shrink-0">
+										<Fragment set:html={arch.icon} />
+									</div>
+									<span class="text-[11px] font-mono text-[#0075ff] px-2 py-0.5 rounded-[5px] bg-[#292929] border border-[#e5e7eb]/10">
+										{arch.engine}
+									</span>
+								</div>
+
+								<h3 class="text-[16px] font-semibold text-[#ffffff]">
+									{arch.name}
+								</h3>
+
+								<p class="text-[11px] font-mono text-[#737373] mt-1">
+									{arch.specs}
+								</p>
+
+								<p class="text-[13px] text-[#999999] mt-2.5 leading-[1.5] font-normal">
+									{arch.description}
+								</p>
+							</div>
+
+							<div class="mt-4 pt-3 border-t border-[#e5e7eb]/10 flex items-center justify-between text-[11px] text-[#737373]">
+								<span>Hardware Verified</span>
+								<span class="text-[#22c55e] font-medium flex items-center gap-1">
+									<span class="w-1.5 h-1.5 rounded-full bg-[#22c55e]"></span>
+									Operational
+								</span>
+							</div>
+						</div>
+					))}
+				</div>
+			</section>
+
+			<!-- SECTION 4: CORE ARCHITECTURAL PILLARS -->
+			<section class="space-y-4">
+				<div class="pb-3 border-b border-[#e5e7eb]/15">
+					<h2 class="text-[20px] xs:text-[24px] sm:text-[28px] font-bold text-[#ffffff] tracking-tight leading-[1.2]">
+						Core Engineering Principles
+					</h2>
+					<p class="text-[13px] text-[#999999] mt-1 font-normal">
+						Built for speed, user security, and archival authenticity
+					</p>
+				</div>
+
+				<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
+					{pillars.map((pillar) => (
+						<div class="bg-[#212121] border border-[#e5e7eb]/15 rounded-[10px] p-4 flex flex-col justify-between hover:border-[#e5e7eb]/30 transition-colors">
+							<div>
+								<div class="flex items-center justify-between mb-2.5">
+									<div class="w-8 h-8 rounded-[7px] bg-[#292929] flex items-center justify-center">
+										<Fragment set:html={pillar.icon} />
+									</div>
+									<span class="text-[10px] font-semibold text-[#737373] uppercase tracking-wider">
+										{pillar.badge}
+									</span>
+								</div>
+
+								<h3 class="text-[14px] font-semibold text-[#ffffff]">
+									{pillar.title}
+								</h3>
+
+								<p class="text-[12px] text-[#999999] mt-2 leading-[1.4] font-normal">
+									{pillar.description}
+								</p>
+							</div>
+						</div>
+					))}
+				</div>
+			</section>
+
+			<!-- SECTION 5: FREQUENTLY ASKED QUESTIONS (FAQ) -->
+			<section class="space-y-4">
+				<div class="pb-3 border-b border-[#e5e7eb]/15">
+					<h2 class="text-[20px] xs:text-[24px] sm:text-[28px] font-bold text-[#ffffff] tracking-tight leading-[1.2]">
+						Frequently Asked Questions
+					</h2>
+					<p class="text-[13px] text-[#999999] mt-1 font-normal">
+						Common questions about legality, compatibility, and saves
+					</p>
+				</div>
+
+				<div class="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-4">
+					{faqs.map((faq) => (
+						<div class="bg-[#212121] border border-[#e5e7eb]/15 rounded-[10px] p-4 sm:p-5">
+							<h4 class="text-[14px] sm:text-[15px] font-semibold text-[#ffffff] flex items-start gap-2">
+								<span class="text-[#0075ff] font-bold">Q:</span>
+								<span>{faq.q}</span>
+							</h4>
+							<p class="text-[12px] sm:text-[13px] text-[#999999] mt-2 pl-5 leading-[1.6] font-normal">
+								{faq.a}
+							</p>
+						</div>
+					))}
+				</div>
+			</section>
+
+			<!-- SECTION 6: READY TO PLAY CTA BANNER -->
+			<section class="p-6 sm:p-8 rounded-[16px] bg-[#212121] border border-[#e5e7eb]/15 text-center relative overflow-hidden">
+				<div class="max-w-2xl mx-auto space-y-3">
+					<span class="text-[11px] font-semibold text-[#0075ff] uppercase tracking-[0.14em] block">
+						Start Playing
+					</span>
+					<h2 class="text-[24px] xs:text-[30px] sm:text-[36px] font-bold text-[#ffffff] tracking-[-1px] leading-[1.15]">
+						Rediscover Retro Classics in Full Glory
+					</h2>
+					<p class="text-[13px] sm:text-[14px] text-[#999999] leading-[1.6]">
+						Explore all 20 curated shareware titles across PS1, MS-DOS, Java, and Windows, or drop your own backup ROMs.
+					</p>
+
+					<div class="pt-3 flex flex-col sm:flex-row items-center justify-center gap-3">
+						<a 
+							href="/library" 
+							class="w-full sm:w-auto bg-[#0075ff] hover:brightness-110 text-[#ffffff] text-[14px] font-medium rounded-[7px] px-6 py-2.5 transition-all flex items-center justify-center gap-2 cursor-pointer shadow-lg shadow-[#0075ff]/25"
+						>
+							<svg class="w-4 h-4 fill-current" viewBox="0 0 24 24">
+								<path d="M4 4h7v7H4V4zm0 9h7v7H4v-7zm9-9h7v7h-7V4zm0 9h7v7h-7v-7z"/>
+							</svg>
+							<span>Explore Game Library</span>
+						</a>
+
+						<a 
+							href="/" 
+							class="w-full sm:w-auto bg-[#292929] hover:bg-[#333333] text-[#ffffff] text-[14px] font-medium rounded-[7px] px-5 py-2.5 border border-[#e5e7eb]/15 transition-all flex items-center justify-center gap-2 cursor-pointer"
+						>
+							<svg class="w-4 h-4 fill-none" stroke="currentColor" viewBox="0 0 24 24">
+								<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/>
+							</svg>
+							<span>Back to Home</span>
+						</a>
+					</div>
+				</div>
+			</section>
+		</main>
+
+		<!-- Modals & Drawers -->
+		<UploadModal />
+		<PlayerModal />
+		<ControlsModal />
+		<ToastNotification />
+	</div>
+
+	<!-- Client Script for UI & Emulation Management -->
+	<script src="../scripts/emulatorManager.ts"></script>
+</Layout>
