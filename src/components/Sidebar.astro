@@ -16,10 +16,10 @@ const { activePage = 'home' } = Astro.props;
 
 <aside 
   id="app-sidebar" 
-  class="fixed left-0 top-0 bottom-0 w-72 max-w-[85vw] md:w-64 bg-[#000000] border-r border-[#e5e7eb]/15 z-50 flex flex-col justify-between transition-all duration-300 -translate-x-full md:translate-x-0 select-none overflow-visible"
+  class="fixed left-0 top-0 bottom-0 w-72 max-w-[85vw] md:w-64 bg-[#000000] border-r border-white/10 z-50 flex flex-col justify-between transition-all duration-300 -translate-x-full md:translate-x-0 select-none overflow-visible"
 >
   <!-- 1. TOP PINNED HEADER (shrink-0) -->
-  <div class="sidebar-header h-16 flex items-center justify-between px-4 border-b border-[#e5e7eb]/15 shrink-0 relative overflow-visible">
+  <div class="sidebar-header h-16 flex items-center justify-between px-4 border-b border-white/10 shrink-0 relative overflow-visible">
     <!-- Logo Link with Tooltip in Collapsed Mode -->
     <div class="nav-tooltip-trigger relative flex items-center">
       <a href="/" id="sidebar-logo-link" class="flex items-center gap-3 group/logo" title="DosPlayZone Home">
@@ -41,7 +41,7 @@ const { activePage = 'home' } = Astro.props;
           </span>
         </div>
       </a>
-      <div class="nav-tooltip fixed left-[82px] py-1.5 px-3 rounded-[7px] bg-[#212121] border border-[#e5e7eb]/15 text-[#ffffff] text-[12px] font-medium shadow-2xl pointer-events-none opacity-0 invisible transition-all duration-200 z-50 whitespace-nowrap flex items-center gap-2">
+      <div class="nav-tooltip fixed left-[82px] py-1.5 px-3 rounded-[7px] bg-[#212121] border border-white/10 text-[#ffffff] text-[12px] font-medium shadow-2xl pointer-events-none opacity-0 invisible transition-all duration-200 z-50 whitespace-nowrap flex items-center gap-2">
         <span>DOSPLAYZONE</span>
         <span class="text-[10px] text-[#0075ff]">Home</span>
       </div>
@@ -88,7 +88,7 @@ const { activePage = 'home' } = Astro.props;
         <input 
           type="text" 
           placeholder="Search games..." 
-          class="w-full bg-[#212121] text-[13px] text-[#ffffff] placeholder-[#999999] pl-9.5 pr-3 py-1.5 rounded-[7px] border border-[#e5e7eb]/15 focus:outline-none focus:border-[#0075ff] transition-colors"
+          class="w-full bg-[#212121] text-[13px] text-[#ffffff] placeholder-[#999999] pl-9.5 pr-3 py-1.5 rounded-[7px] border border-white/10 focus:outline-none focus:border-[#0075ff] transition-colors"
           id="global-search-input"
         />
       </div>
@@ -97,14 +97,14 @@ const { activePage = 'home' } = Astro.props;
       <div class="sidebar-collapsed-only hidden nav-tooltip-trigger relative justify-center">
         <button 
           id="collapsed-search-btn"
-          class="w-11 h-10 rounded-[7px] bg-[#212121] hover:bg-[#292929] text-[#999999] hover:text-[#ffffff] border border-[#e5e7eb]/15 flex items-center justify-center transition-colors cursor-pointer"
+          class="w-11 h-10 rounded-[7px] bg-[#212121] hover:bg-[#292929] text-[#999999] hover:text-[#ffffff] border border-white/10 flex items-center justify-center transition-colors cursor-pointer"
           title="Search games"
         >
           <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
           </svg>
         </button>
-        <div class="nav-tooltip fixed left-[82px] py-1.5 px-3 rounded-[7px] bg-[#212121] border border-[#e5e7eb]/15 text-[#ffffff] text-[12px] font-medium shadow-2xl pointer-events-none opacity-0 invisible transition-all duration-200 z-50 whitespace-nowrap flex items-center gap-2">
+        <div class="nav-tooltip fixed left-[82px] py-1.5 px-3 rounded-[7px] bg-[#212121] border border-white/10 text-[#ffffff] text-[12px] font-medium shadow-2xl pointer-events-none opacity-0 invisible transition-all duration-200 z-50 whitespace-nowrap flex items-center gap-2">
           <span>Search Library</span>
           <span class="text-[10px] text-[#737373]">Shortcut /</span>
         </div>
@@ -120,7 +120,7 @@ const { activePage = 'home' } = Astro.props;
           href="/" 
           class={`sidebar-nav-link sidebar-item-container flex items-center gap-3.5 px-3 py-2 rounded-[7px] transition-all ${
             activePage === 'home' 
-              ? 'bg-[#292929] text-[#ffffff] border border-[#e5e7eb]/15 shadow-xs' 
+              ? 'bg-[#292929] text-[#ffffff] border border-white/10 shadow-xs' 
               : 'text-[#999999] hover:text-[#ffffff] hover:bg-[#212121]'
           }`}
         >
@@ -132,7 +132,7 @@ const { activePage = 'home' } = Astro.props;
             <span class="w-1.5 h-1.5 rounded-full bg-[#0075ff] sidebar-expanded-only shrink-0 ml-auto shadow-sm shadow-[#0075ff]/50"></span>
           )}
         </a>
-        <div class="nav-tooltip fixed left-[82px] py-1.5 px-3 rounded-[7px] bg-[#212121] border border-[#e5e7eb]/15 text-[#ffffff] text-[12px] font-medium shadow-2xl pointer-events-none opacity-0 invisible transition-all duration-200 z-50 whitespace-nowrap flex items-center gap-2">
+        <div class="nav-tooltip fixed left-[82px] py-1.5 px-3 rounded-[7px] bg-[#212121] border border-white/10 text-[#ffffff] text-[12px] font-medium shadow-2xl pointer-events-none opacity-0 invisible transition-all duration-200 z-50 whitespace-nowrap flex items-center gap-2">
           <span>Home</span>
           <span class="text-[10px] text-[#737373]">Featured Hub</span>
         </div>
@@ -144,7 +144,7 @@ const { activePage = 'home' } = Astro.props;
           href="/library" 
           class={`sidebar-nav-link sidebar-item-container flex items-center justify-between px-3 py-2 rounded-[7px] transition-all ${
             activePage === 'library' 
-              ? 'bg-[#292929] text-[#ffffff] border border-[#e5e7eb]/15 shadow-xs' 
+              ? 'bg-[#292929] text-[#ffffff] border border-white/10 shadow-xs' 
               : 'text-[#999999] hover:text-[#ffffff] hover:bg-[#212121]'
           }`}
         >
@@ -158,7 +158,7 @@ const { activePage = 'home' } = Astro.props;
             <span class="w-1.5 h-1.5 rounded-full bg-[#0075ff] sidebar-expanded-only shrink-0 shadow-sm shadow-[#0075ff]/50"></span>
           )}
         </a>
-        <div class="nav-tooltip fixed left-[82px] py-1.5 px-3 rounded-[7px] bg-[#212121] border border-[#e5e7eb]/15 text-[#ffffff] text-[12px] font-medium shadow-2xl pointer-events-none opacity-0 invisible transition-all duration-200 z-50 whitespace-nowrap flex items-center gap-2">
+        <div class="nav-tooltip fixed left-[82px] py-1.5 px-3 rounded-[7px] bg-[#212121] border border-white/10 text-[#ffffff] text-[12px] font-medium shadow-2xl pointer-events-none opacity-0 invisible transition-all duration-200 z-50 whitespace-nowrap flex items-center gap-2">
           <span>Game Library</span>
           <span class="text-[10px] text-[#0075ff]">Full Catalog</span>
         </div>
@@ -173,9 +173,9 @@ const { activePage = 'home' } = Astro.props;
             </svg>
             <span class="text-[14px] font-medium sidebar-text">Upload ROM</span>
           </div>
-          <span class="sidebar-expanded-only text-[10px] font-medium px-1.5 py-0.5 rounded-[7px] bg-[#212121] text-[#999999] border border-[#e5e7eb]/15 shrink-0">Drop</span>
+          <span class="sidebar-expanded-only text-[10px] font-medium px-1.5 py-0.5 rounded-[7px] bg-[#212121] text-[#999999] border border-white/10 shrink-0">Drop</span>
         </button>
-        <div class="nav-tooltip fixed left-[82px] py-1.5 px-3 rounded-[7px] bg-[#212121] border border-[#e5e7eb]/15 text-[#ffffff] text-[12px] font-medium shadow-2xl pointer-events-none opacity-0 invisible transition-all duration-200 z-50 whitespace-nowrap flex items-center gap-2">
+        <div class="nav-tooltip fixed left-[82px] py-1.5 px-3 rounded-[7px] bg-[#212121] border border-white/10 text-[#ffffff] text-[12px] font-medium shadow-2xl pointer-events-none opacity-0 invisible transition-all duration-200 z-50 whitespace-nowrap flex items-center gap-2">
           <span>Upload Custom ROM</span>
           <span class="text-[10px] text-[#0075ff]">Drag & Drop</span>
         </div>
@@ -183,7 +183,7 @@ const { activePage = 'home' } = Astro.props;
 
       <!-- Section Divider -->
       <div class="pt-2 pb-1">
-        <div class="border-t border-[#e5e7eb]/15"></div>
+        <div class="border-t border-white/10"></div>
       </div>
       
       <!-- Systems Category Header -->
@@ -200,7 +200,7 @@ const { activePage = 'home' } = Astro.props;
           </svg>
           <span class="text-[14px] font-normal sidebar-text">PlayStation 1</span>
         </a>
-        <div class="nav-tooltip fixed left-[82px] py-1.5 px-3 rounded-[7px] bg-[#212121] border border-[#e5e7eb]/15 text-[#ffffff] text-[12px] font-medium shadow-2xl pointer-events-none opacity-0 invisible transition-all duration-200 z-50 whitespace-nowrap flex items-center gap-2">
+        <div class="nav-tooltip fixed left-[82px] py-1.5 px-3 rounded-[7px] bg-[#212121] border border-white/10 text-[#ffffff] text-[12px] font-medium shadow-2xl pointer-events-none opacity-0 invisible transition-all duration-200 z-50 whitespace-nowrap flex items-center gap-2">
           <span>PlayStation 1</span>
           <span class="text-[10px] text-[#737373]">PSX Core</span>
         </div>
@@ -215,7 +215,7 @@ const { activePage = 'home' } = Astro.props;
           </svg>
           <span class="text-[14px] font-normal sidebar-text">MS-DOS</span>
         </a>
-        <div class="nav-tooltip fixed left-[82px] py-1.5 px-3 rounded-[7px] bg-[#212121] border border-[#e5e7eb]/15 text-[#ffffff] text-[12px] font-medium shadow-2xl pointer-events-none opacity-0 invisible transition-all duration-200 z-50 whitespace-nowrap flex items-center gap-2">
+        <div class="nav-tooltip fixed left-[82px] py-1.5 px-3 rounded-[7px] bg-[#212121] border border-white/10 text-[#ffffff] text-[12px] font-medium shadow-2xl pointer-events-none opacity-0 invisible transition-all duration-200 z-50 whitespace-nowrap flex items-center gap-2">
           <span>MS-DOS</span>
           <span class="text-[10px] text-[#737373]">DOSBox Pure</span>
         </div>
@@ -230,7 +230,7 @@ const { activePage = 'home' } = Astro.props;
           </svg>
           <span class="text-[14px] font-normal sidebar-text">Java (J2ME)</span>
         </a>
-        <div class="nav-tooltip fixed left-[82px] py-1.5 px-3 rounded-[7px] bg-[#212121] border border-[#e5e7eb]/15 text-[#ffffff] text-[12px] font-medium shadow-2xl pointer-events-none opacity-0 invisible transition-all duration-200 z-50 whitespace-nowrap flex items-center gap-2">
+        <div class="nav-tooltip fixed left-[82px] py-1.5 px-3 rounded-[7px] bg-[#212121] border border-white/10 text-[#ffffff] text-[12px] font-medium shadow-2xl pointer-events-none opacity-0 invisible transition-all duration-200 z-50 whitespace-nowrap flex items-center gap-2">
           <span>Java (J2ME)</span>
           <span class="text-[10px] text-[#737373]">Nokia MIDP</span>
         </div>
@@ -245,7 +245,7 @@ const { activePage = 'home' } = Astro.props;
           </svg>
           <span class="text-[14px] font-normal sidebar-text">Windows 95</span>
         </a>
-        <div class="nav-tooltip fixed left-[82px] py-1.5 px-3 rounded-[7px] bg-[#212121] border border-[#e5e7eb]/15 text-[#ffffff] text-[12px] font-medium shadow-2xl pointer-events-none opacity-0 invisible transition-all duration-200 z-50 whitespace-nowrap flex items-center gap-2">
+        <div class="nav-tooltip fixed left-[82px] py-1.5 px-3 rounded-[7px] bg-[#212121] border border-white/10 text-[#ffffff] text-[12px] font-medium shadow-2xl pointer-events-none opacity-0 invisible transition-all duration-200 z-50 whitespace-nowrap flex items-center gap-2">
           <span>Windows 95</span>
           <span class="text-[10px] text-[#737373]">v86 Virtual PC</span>
         </div>
@@ -260,7 +260,7 @@ const { activePage = 'home' } = Astro.props;
           </svg>
           <span class="text-[14px] font-normal sidebar-text">Windows XP</span>
         </a>
-        <div class="nav-tooltip fixed left-[82px] py-1.5 px-3 rounded-[7px] bg-[#212121] border border-[#e5e7eb]/15 text-[#ffffff] text-[12px] font-medium shadow-2xl pointer-events-none opacity-0 invisible transition-all duration-200 z-50 whitespace-nowrap flex items-center gap-2">
+        <div class="nav-tooltip fixed left-[82px] py-1.5 px-3 rounded-[7px] bg-[#212121] border border-white/10 text-[#ffffff] text-[12px] font-medium shadow-2xl pointer-events-none opacity-0 invisible transition-all duration-200 z-50 whitespace-nowrap flex items-center gap-2">
           <span>Windows XP</span>
           <span class="text-[10px] text-[#737373]">x86 VM & Boxedwine</span>
         </div>
@@ -269,7 +269,7 @@ const { activePage = 'home' } = Astro.props;
   </div>
 
   <!-- 3. BOTTOM PINNED FOOTER (shrink-0, ALWAYS VISIBLE) -->
-  <div class="sidebar-footer p-2.5 border-t border-[#e5e7eb]/15 shrink-0 space-y-1 bg-[#000000] z-20">
+  <div class="sidebar-footer p-2.5 border-t border-white/10 shrink-0 space-y-1 bg-[#000000] z-20">
     
     <!-- Controls & Settings Button -->
     <div class="nav-tooltip-trigger relative w-full flex justify-center md:block">
@@ -284,7 +284,7 @@ const { activePage = 'home' } = Astro.props;
         </svg>
         <span class="text-[14px] font-medium sidebar-text">Controls & Settings</span>
       </button>
-      <div class="nav-tooltip fixed left-[82px] py-1.5 px-3 rounded-[7px] bg-[#212121] border border-[#e5e7eb]/15 text-[#ffffff] text-[12px] font-medium shadow-2xl pointer-events-none opacity-0 invisible transition-all duration-200 z-50 whitespace-nowrap flex items-center gap-2">
+      <div class="nav-tooltip fixed left-[82px] py-1.5 px-3 rounded-[7px] bg-[#212121] border border-white/10 text-[#ffffff] text-[12px] font-medium shadow-2xl pointer-events-none opacity-0 invisible transition-all duration-200 z-50 whitespace-nowrap flex items-center gap-2">
         <span>Controls & Shaders</span>
         <span class="text-[10px] text-[#0075ff]">Settings</span>
       </div>
@@ -296,7 +296,7 @@ const { activePage = 'home' } = Astro.props;
         href="/about" 
         class={`sidebar-nav-link sidebar-item-container w-full flex items-center justify-between px-3 py-2 rounded-[7px] transition-all ${
           activePage === 'about'
-            ? 'bg-[#292929] text-[#ffffff] border border-[#e5e7eb]/15 shadow-xs'
+            ? 'bg-[#292929] text-[#ffffff] border border-white/10 shadow-xs'
             : 'text-[#999999] hover:text-[#ffffff] hover:bg-[#212121]'
         }`}
         title="About DosPlayZone"
@@ -311,7 +311,7 @@ const { activePage = 'home' } = Astro.props;
           <span class="w-1.5 h-1.5 rounded-full bg-[#0075ff] sidebar-expanded-only shrink-0 shadow-sm shadow-[#0075ff]/50"></span>
         )}
       </a>
-      <div class="nav-tooltip fixed left-[82px] py-1.5 px-3 rounded-[7px] bg-[#212121] border border-[#e5e7eb]/15 text-[#ffffff] text-[12px] font-medium shadow-2xl pointer-events-none opacity-0 invisible transition-all duration-200 z-50 whitespace-nowrap flex items-center gap-2">
+      <div class="nav-tooltip fixed left-[82px] py-1.5 px-3 rounded-[7px] bg-[#212121] border border-white/10 text-[#ffffff] text-[12px] font-medium shadow-2xl pointer-events-none opacity-0 invisible transition-all duration-200 z-50 whitespace-nowrap flex items-center gap-2">
         <span>About Us</span>
         <span class="text-[10px] text-[#0075ff]">Mission & Tech</span>
       </div>

@@ -1,9 +1,13 @@
 // emulatorManager.ts - Client-side orchestration for Retro Web Emulators
+import gamesCatalog from '../data/games.json';
 
 export interface LaunchOptions {
   title: string;
   system: 'dos' | 'ps1' | 'java' | 'win95' | 'winxp';
+  gameId?: string;
   fileOrUrl?: File | Blob | string;
+  romUrl?: string;
+  executable?: string;
 }
 
 class EmulatorManager {
@@ -291,7 +295,7 @@ class EmulatorManager {
     let detectedSystem: 'ps1' | 'dos' | 'java' | 'win95' | 'winxp' = 'dos';
     if (['bin', 'cue', 'iso', 'chd', 'pbp'].includes(ext)) {
       detectedSystem = 'ps1';
-    } else if (['zip', 'exe', 'com', 'bat'].includes(ext)) {
+    } else if (['zip', 'exe', 'com', 'bat', 'wad', 'jsdos'].includes(ext)) {
       detectedSystem = 'dos';
     } else if (['jar', 'jad'].includes(ext)) {
       detectedSystem = 'java';
@@ -360,25 +364,260 @@ class EmulatorManager {
     }
   }
 
-  private async startDosGame(options: LaunchOptions) {
-    const canvas = document.getElementById('emulator-canvas') as HTMLCanvasElement;
-    if (!canvas) return;
+  private loadScript(src: string): Promise<void> {
+    return new Promise((resolve, reject) => {
+      if (document.querySelector(`script[src="${src}"]`)) {
+        return resolve();
+      }
+      const script = document.createElement('script');
+      script.src = src;
+      script.async = true;
+      script.onload = () => resolve();
+      script.onerror = () => reject(new Error(`Failed to load ${src}`));
+      document.head.appendChild(script);
+    });
+  }
 
-    canvas.focus();
-    const ctx = canvas.getContext('2d');
-    if (ctx) {
-      ctx.fillStyle = '#000000';
-      ctx.fillRect(0, 0, canvas.width || 640, canvas.height || 400);
-      ctx.fillStyle = '#00ff66';
-      ctx.font = 'bold 15px monospace';
-      ctx.fillText('MS-DOS 6.22 (DOSBox Pure WebAssembly Core)', 24, 40);
-      ctx.fillText('Sound Blaster 16 & OPL3 Emulation Enabled', 24, 65);
-      ctx.fillText('-----------------------------------------', 24, 85);
-      ctx.fillText(`C:\\> MOUNT C /games`, 24, 115);
-      ctx.fillText(`C:\\> CD ${options.title.toUpperCase()}`, 24, 140);
-      ctx.fillText(`C:\\> RUN.BAT`, 24, 165);
-      ctx.fillStyle = '#0075ff';
-      ctx.fillText('Emulation ready. Press any key or use gamepad.', 24, 210);
+  private async startDosGame(options: LaunchOptions) {
+    const standardScreen = document.getElementById('standard-screen');
+    const emulatorCanvas = document.getElementById('emulator-canvas') as HTMLCanvasElement;
+    const dosViewport = document.getElementById('dos-viewport') as HTMLElement;
+    const nokiaScreen = document.getElementById('nokia-mobile-screen');
+    const loader = document.getElementById('emulator-loader');
+    const loaderStatus = document.getElementById('loader-status');
+    const loaderSubstatus = document.getElementById('loader-substatus');
+    const progressBox = document.getElementById('loader-progress-box');
+    const progressBar = document.getElementById('loader-progress-bar');
+    const progressPct = document.getElementById('loader-progress-pct');
+    const progressBytes = document.getElementById('loader-progress-bytes');
+    const progressDetail = document.getElementById('loader-progress-detail');
+    const mouseLockBtn = document.getElementById('toggle-mouse-lock-btn');
+    const playerFps = document.getElementById('player-fps');
+    const playerRes = document.getElementById('player-res');
+
+    if (!dosViewport) return;
+
+    // Switch viewports to dedicated 4:3 DOSBox viewport
+    standardScreen?.classList.remove('hidden');
+    nokiaScreen?.classList.add('hidden');
+    emulatorCanvas?.classList.add('hidden');
+    dosViewport.classList.remove('hidden');
+    dosViewport.innerHTML = '';
+
+    mouseLockBtn?.classList.remove('hidden');
+
+    const dosGamepadBtn = document.getElementById('dos-toggle-gamepad-btn');
+    const dosKeyboardBtn = document.getElementById('dos-toggle-keyboard-btn');
+    dosGamepadBtn?.classList.remove('hidden');
+    dosKeyboardBtn?.classList.remove('hidden');
+
+    if (playerFps) playerFps.textContent = '60 FPS';
+    if (playerRes) playerRes.textContent = '640x480 (VGA 4:3)';
+
+    // Show Loader & Progress HUD
+    if (loader) loader.classList.remove('hidden');
+    if (loaderStatus) loaderStatus.textContent = `Preparing MS-DOS Core...`;
+    if (loaderSubstatus) loaderSubstatus.textContent = `Resolving game package for ${options.title}`;
+    if (progressBox) progressBox.classList.remove('hidden');
+    if (progressBar) progressBar.style.width = '0%';
+    if (progressPct) progressPct.textContent = '0%';
+    if (progressBytes) progressBytes.textContent = 'Connecting...';
+    if (progressDetail) progressDetail.textContent = `Fetching ${options.title}...`;
+
+    const updateProgress = (loaded: number, total: number, label: string) => {
+      if (progressBox) progressBox.classList.remove('hidden');
+      const pct = total > 0 ? Math.min(100, Math.round((loaded / total) * 100)) : 100;
+      if (progressBar) progressBar.style.width = `${pct}%`;
+      if (progressPct) progressPct.textContent = `${pct}%`;
+      if (progressDetail) progressDetail.textContent = label;
+      if (progressBytes) {
+        const loadedMb = (loaded / (1024 * 1024)).toFixed(1);
+        const totalMb = total > 0 ? (total / (1024 * 1024)).toFixed(1) : loadedMb;
+        progressBytes.textContent = `${loadedMb} MB / ${totalMb} MB`;
+      }
+    };
+
+    try {
+      // 1. Locate game in catalog if available
+      const gameEntry = (gamesCatalog as any[]).find((g: any) => 
+        (options.gameId && g.id === options.gameId) ||
+        g.title.toLowerCase() === options.title.toLowerCase() ||
+        g.title.toLowerCase().includes(options.title.toLowerCase()) ||
+        options.title.toLowerCase().includes(g.id.toLowerCase())
+      );
+
+      let blobUrl: string;
+
+      if (options.fileOrUrl instanceof File || options.fileOrUrl instanceof Blob) {
+        // User custom uploaded ROM
+        const rawName = (options.fileOrUrl as File).name || 'GAME.ZIP';
+        const ext = rawName.split('.').pop()?.toLowerCase();
+        updateProgress(100, 100, `Mounting custom ${rawName}...`);
+        
+        if (ext === 'zip' || ext === 'jsdos') {
+          blobUrl = URL.createObjectURL(options.fileOrUrl);
+        } else {
+          // Wrap single exe/com inside in-memory js-dos conf
+          const buffer = await (options.fileOrUrl as Blob).arrayBuffer();
+          const upperName = rawName.toUpperCase();
+          const dosOptions: any = {
+            pathPrefix: '/emulators/jsdos/emulators/',
+            kiosk: false,
+            thinSidebar: true,
+            theme: 'dark',
+            autoStart: true,
+            mobileControls: true,
+            renderAspect: '4/3',
+            imageRendering: 'pixelated',
+            volume: this.isMuted ? 0 : this.masterVolume,
+            dosboxConf: `
+[cpu]
+cycles=auto
+[sblaster]
+sbtype=sb16
+sbbase=220
+irq=7
+dma=1
+hdma=5
+sbmixer=true
+oplmode=opl3
+oplfreq=44100
+[autoexec]
+@echo off
+mount c .
+c:
+${upperName}
+`,
+            initFs: [
+              {
+                path: upperName,
+                contents: new Uint8Array(buffer),
+              }
+            ]
+          };
+
+          await this.loadScript('/emulators/jsdos/js-dos.js');
+          if (typeof (window as any).Dos === 'function') {
+            const dos = (window as any).Dos(dosViewport, dosOptions);
+            this.currentRunner = dos;
+            setTimeout(() => {
+              loader?.classList.add('hidden');
+              progressBox?.classList.add('hidden');
+              this.showToast(`MS-DOS 6.22: ${options.title} Active`);
+            }, 800);
+            return;
+          }
+          throw new Error('Dos function not found on window object');
+        }
+      } else {
+        // Standard game download from catalog
+        const targetRomUrl = options.romUrl || gameEntry?.romUrl || '/games/dos/wolf3d.zip';
+        
+        let blob: Blob;
+        const cacheName = 'dosplayzone-games-v2';
+        let cache: Cache | null = null;
+        try {
+          if ('caches' in window) cache = await window.caches.open(cacheName);
+        } catch (e) {
+          console.warn('[DosPlayZone] Cache storage unavailable:', e);
+        }
+
+        const cachedResponse = cache ? await cache.match(targetRomUrl) : null;
+        if (cachedResponse) {
+          updateProgress(100, 100, `Retrieved ${options.title} from fast cache!`);
+          blob = await cachedResponse.blob();
+        } else {
+          updateProgress(5, 100, `Downloading ${options.title}...`);
+          const response = await fetch(targetRomUrl);
+          if (!response.ok) throw new Error(`HTTP error ${response.status} loading ${targetRomUrl}`);
+
+          const contentLength = response.headers.get('content-length');
+          const totalBytes = contentLength ? parseInt(contentLength, 10) : 0;
+
+          if (!response.body || totalBytes === 0) {
+            blob = await response.blob();
+            updateProgress(100, 100, 'Unpacking game archive...');
+          } else {
+            const reader = response.body.getReader();
+            let loadedBytes = 0;
+            const chunks: Uint8Array[] = [];
+
+            while (true) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              if (value) {
+                chunks.push(value);
+                loadedBytes += value.length;
+                updateProgress(loadedBytes, totalBytes, `Downloading ${options.title}...`);
+              }
+            }
+            blob = new Blob(chunks, { type: 'application/zip' });
+          }
+
+          // Asynchronously persist in browser Cache API for instant future plays
+          if (cache) {
+            try {
+              cache.put(targetRomUrl, new Response(blob.slice(), {
+                headers: { 'Content-Type': 'application/zip' }
+              }));
+            } catch (e) {
+              console.warn('[DosPlayZone] Failed to cache ROM:', e);
+            }
+          }
+        }
+
+        blobUrl = URL.createObjectURL(blob);
+      }
+
+      if (loaderStatus) loaderStatus.textContent = 'Booting DOSBox 6.22 WASM...';
+      if (loaderSubstatus) loaderSubstatus.textContent = 'Mounting drive C:\\ & starting x86 dynamic recompiler';
+      if (progressDetail) progressDetail.textContent = 'Starting execution...';
+
+      // 2. Load js-dos engine
+      await this.loadScript('/emulators/jsdos/js-dos.js');
+
+      const dosOptions: any = {
+        url: blobUrl,
+        pathPrefix: '/emulators/jsdos/emulators/',
+        kiosk: false,
+        thinSidebar: true,
+        theme: 'dark',
+        autoStart: true,
+        mobileControls: true,
+        renderAspect: '4/3',
+        imageRendering: 'pixelated',
+        volume: this.isMuted ? 0 : this.masterVolume,
+      };
+
+      if (typeof (window as any).Dos === 'function') {
+        const dos = (window as any).Dos(dosViewport, dosOptions);
+        this.currentRunner = dos;
+      } else {
+        throw new Error('Dos function not found on window object');
+      }
+
+      const focusOverlay = document.getElementById('dos-focus-overlay');
+      setTimeout(() => {
+        loader?.classList.add('hidden');
+        progressBox?.classList.add('hidden');
+        focusOverlay?.classList.remove('hidden');
+        this.focusDosCanvas();
+        this.showToast(`MS-DOS: ${options.title} Active — Press ENTER to Play!`);
+      }, 1000);
+
+      // Re-focus canvas as SDL initializes
+      setTimeout(() => this.focusDosCanvas(), 1800);
+      setTimeout(() => this.focusDosCanvas(), 2600);
+
+    } catch (err: any) {
+      console.error('[DosPlayZone] DOSBox launch failed:', err);
+      if (loaderStatus) loaderStatus.textContent = 'DOS Emulation Error';
+      if (loaderSubstatus) loaderSubstatus.textContent = err?.message || 'Could not launch DOS game';
+      this.showToast(`DOS error: ${err?.message || 'Failed to start'}`);
+      setTimeout(() => {
+        loader?.classList.add('hidden');
+        progressBox?.classList.add('hidden');
+      }, 3000);
     }
   }
 
@@ -442,15 +681,131 @@ class EmulatorManager {
     }
   }
 
-  public async stopActiveRunner() {
-    if (this.currentRunner && typeof this.currentRunner.exit === 'function') {
-      try {
-        await this.currentRunner.exit();
-      } catch (e) {
-        console.warn('Error closing runner:', e);
-      }
+  public focusDosCanvas() {
+    const dosViewport = document.getElementById('dos-viewport');
+    if (!dosViewport) return;
+    const canvas = dosViewport.querySelector('canvas') as HTMLCanvasElement | null;
+    if (canvas) {
+      canvas.setAttribute('tabindex', '0');
+      canvas.focus();
     }
-    this.currentRunner = null;
+  }
+
+  public sendKeyToDos(keyCode: number, key: string, code: string) {
+    this.focusDosCanvas();
+    const dosViewport = document.getElementById('dos-viewport');
+    const canvas = dosViewport?.querySelector('canvas') as HTMLCanvasElement | null;
+    const target = canvas || window;
+
+    const keydownEvent = new KeyboardEvent('keydown', {
+      key,
+      code,
+      keyCode,
+      which: keyCode,
+      bubbles: true,
+      cancelable: true
+    });
+    const keyupEvent = new KeyboardEvent('keyup', {
+      key,
+      code,
+      keyCode,
+      which: keyCode,
+      bubbles: true,
+      cancelable: true
+    });
+
+    target.dispatchEvent(keydownEvent);
+    window.dispatchEvent(keydownEvent);
+    setTimeout(() => {
+      target.dispatchEvent(keyupEvent);
+      window.dispatchEvent(keyupEvent);
+    }, 120);
+
+    const focusOverlay = document.getElementById('dos-focus-overlay');
+    focusOverlay?.classList.add('hidden');
+    this.showToast(`[${key.toUpperCase()}] key sent to game`);
+  }
+
+  public dispatchDosKeyDown(keyCode: number, key: string, code: string) {
+    this.focusDosCanvas();
+    const dosViewport = document.getElementById('dos-viewport');
+    const canvas = dosViewport?.querySelector('canvas') as HTMLCanvasElement | null;
+    const target = canvas || window;
+
+    const keydownEvent = new KeyboardEvent('keydown', {
+      key,
+      code,
+      keyCode,
+      which: keyCode,
+      bubbles: true,
+      cancelable: true
+    });
+
+    target.dispatchEvent(keydownEvent);
+    window.dispatchEvent(keydownEvent);
+
+    const focusOverlay = document.getElementById('dos-focus-overlay');
+    focusOverlay?.classList.add('hidden');
+  }
+
+  public dispatchDosKeyUp(keyCode: number, key: string, code: string) {
+    const dosViewport = document.getElementById('dos-viewport');
+    const canvas = dosViewport?.querySelector('canvas') as HTMLCanvasElement | null;
+    const target = canvas || window;
+
+    const keyupEvent = new KeyboardEvent('keyup', {
+      key,
+      code,
+      keyCode,
+      which: keyCode,
+      bubbles: true,
+      cancelable: true
+    });
+
+    target.dispatchEvent(keyupEvent);
+    window.dispatchEvent(keyupEvent);
+  }
+
+  public async stopActiveRunner() {
+    if (this.currentRunner) {
+      try {
+        if (typeof this.currentRunner.stop === 'function') {
+          await this.currentRunner.stop();
+        } else if (typeof this.currentRunner.exit === 'function') {
+          await this.currentRunner.exit();
+        }
+      } catch (e) {
+        console.warn('[DosPlayZone] Error stopping runner:', e);
+      }
+      this.currentRunner = null;
+    }
+
+    const dosViewport = document.getElementById('dos-viewport');
+    if (dosViewport) {
+      dosViewport.innerHTML = '';
+      dosViewport.classList.add('hidden');
+    }
+
+    const focusOverlay = document.getElementById('dos-focus-overlay');
+    focusOverlay?.classList.add('hidden');
+
+    const emulatorCanvas = document.getElementById('emulator-canvas');
+    emulatorCanvas?.classList.remove('hidden');
+
+    const mouseLockBtn = document.getElementById('toggle-mouse-lock-btn');
+    mouseLockBtn?.classList.add('hidden');
+    mouseLockBtn?.classList.remove('text-[#0075ff]', 'border-[#0075ff]', 'bg-[#0075ff]/20');
+
+    const dosGamepadBtn = document.getElementById('dos-toggle-gamepad-btn');
+    const dosKeyboardBtn = document.getElementById('dos-toggle-keyboard-btn');
+    dosGamepadBtn?.classList.add('hidden');
+    dosKeyboardBtn?.classList.add('hidden');
+    dosGamepadBtn?.classList.remove('text-[#0075ff]', 'border-[#0075ff]');
+    dosKeyboardBtn?.classList.remove('text-[#22c55e]', 'border-[#22c55e]');
+
+    if (document.pointerLockElement) {
+      try { document.exitPointerLock?.(); } catch (e) {}
+    }
   }
 
   // Upload Handlers
@@ -559,6 +914,7 @@ class EmulatorManager {
     const saveBtn = document.getElementById('save-state-btn');
     const loadBtn = document.getElementById('load-state-btn');
     const restartBtn = document.getElementById('restart-game-btn');
+    const mouseLockBtn = document.getElementById('toggle-mouse-lock-btn');
     const screen = document.getElementById('standard-screen');
 
     exitBtn?.addEventListener('click', async () => {
@@ -566,6 +922,95 @@ class EmulatorManager {
       modal?.classList.add('opacity-0', 'pointer-events-none');
       this.showToast('Exited to game library');
     });
+
+    mouseLockBtn?.addEventListener('click', () => {
+      const dosCanvas = document.querySelector('#dos-viewport canvas') as HTMLElement | null;
+      const targetCanvas = dosCanvas || document.getElementById('emulator-canvas');
+      if (document.pointerLockElement) {
+        document.exitPointerLock?.();
+        this.showToast('Mouse unlocked');
+      } else if (targetCanvas) {
+        targetCanvas.requestPointerLock?.();
+        if (this.currentRunner && typeof this.currentRunner.setMouseCapture === 'function') {
+          this.currentRunner.setMouseCapture(true);
+        }
+        this.showToast('Mouse locked for FPS free-look (Press Esc to unlock)');
+      }
+    });
+
+    document.addEventListener('pointerlockchange', () => {
+      const isLocked = document.pointerLockElement !== null;
+      if (mouseLockBtn) {
+        mouseLockBtn.classList.toggle('text-[#0075ff]', isLocked);
+        mouseLockBtn.classList.toggle('border-[#0075ff]', isLocked);
+        mouseLockBtn.classList.toggle('bg-[#0075ff]/20', isLocked);
+      }
+    });
+
+    // DOS.ZONE Virtual Gamepad & Keyboard Toggle Buttons
+    document.getElementById('dos-toggle-gamepad-btn')?.addEventListener('click', () => {
+      if (this.currentRunner && typeof this.currentRunner.toggleMobileControls === 'function') {
+        this.currentRunner.toggleMobileControls();
+        const state = typeof this.currentRunner.getDosState === 'function' ? this.currentRunner.getDosState() : null;
+        const active = state?.dos?.mobileControls;
+        const btn = document.getElementById('dos-toggle-gamepad-btn');
+        btn?.classList.toggle('text-[#0075ff]', active);
+        btn?.classList.toggle('border-[#0075ff]', active);
+        this.showToast(active ? 'DOS.ZONE Touch Gamepad Active' : 'Touch Gamepad Disabled');
+      } else {
+        const kbdBtn = document.querySelector('#dos-viewport [class*="settings"], #dos-viewport .sidebar [frame="settings"]') as HTMLElement | null;
+        kbdBtn?.click();
+      }
+    });
+
+    document.getElementById('dos-toggle-keyboard-btn')?.addEventListener('click', () => {
+      if (this.currentRunner && typeof this.currentRunner.toggleSoftKeyboard === 'function') {
+        this.currentRunner.toggleSoftKeyboard();
+        const state = typeof this.currentRunner.getDosState === 'function' ? this.currentRunner.getDosState() : null;
+        const active = state?.dos?.softKeyboard;
+        const btn = document.getElementById('dos-toggle-keyboard-btn');
+        btn?.classList.toggle('text-[#22c55e]', active);
+        btn?.classList.toggle('border-[#22c55e]', active);
+        this.showToast(active ? 'On-Screen Soft Keyboard Open' : 'Keyboard Closed');
+      } else {
+        const kbdIcon = document.querySelector('#dos-viewport .sidebar .sidebar-button svg#Layer_1')?.parentElement as HTMLElement | null;
+        kbdIcon?.click();
+      }
+    });
+
+    document.getElementById('open-modal-controls-btn')?.addEventListener('click', () => {
+      const controlsModal = document.getElementById('controls-modal');
+      controlsModal?.classList.remove('opacity-0', 'pointer-events-none');
+    });
+
+    // Canvas Click Focus
+    const focusOverlay = document.getElementById('dos-focus-overlay');
+    focusOverlay?.addEventListener('click', () => {
+      this.focusDosCanvas();
+      focusOverlay.classList.add('hidden');
+      this.sendKeyToDos(13, 'Enter', 'Enter');
+    });
+
+    const standardScreen = document.getElementById('standard-screen');
+    standardScreen?.addEventListener('click', () => {
+      this.focusDosCanvas();
+      focusOverlay?.classList.add('hidden');
+    });
+
+    // Global Keydown Handler: Trap arrow keys and space when modal is open so canvas receives it
+    window.addEventListener('keydown', (e) => {
+      const playerModal = document.getElementById('player-modal');
+      if (playerModal && !playerModal.classList.contains('opacity-0')) {
+        const focusPill = document.getElementById('dos-focus-overlay');
+        if (focusPill && !focusPill.classList.contains('hidden')) {
+          focusPill.classList.add('hidden');
+        }
+        if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) {
+          e.preventDefault();
+        }
+        this.focusDosCanvas();
+      }
+    }, { passive: false });
 
     crtBtn?.addEventListener('click', () => {
       this.isCrtEnabled = !this.isCrtEnabled;
@@ -576,7 +1021,10 @@ class EmulatorManager {
     audioBtn?.addEventListener('click', () => {
       this.isMuted = !this.isMuted;
       audioBtn.classList.toggle('text-[#f87171]', this.isMuted);
-      this.showToast(this.isMuted ? 'Muted' : 'Sound Restored');
+      if (this.currentRunner && typeof this.currentRunner.setVolume === 'function') {
+        this.currentRunner.setVolume(this.isMuted ? 0 : this.masterVolume);
+      }
+      this.showToast(this.isMuted ? 'Muted' : 'Sound Restored (Sound Blaster 16)');
     });
 
     fullBtn?.addEventListener('click', () => {
@@ -588,7 +1036,16 @@ class EmulatorManager {
       }
     });
 
-    saveBtn?.addEventListener('click', () => {
+    saveBtn?.addEventListener('click', async () => {
+      if (this.currentRunner && typeof this.currentRunner.save === 'function') {
+        try {
+          await this.currentRunner.save();
+          this.showToast('State snapshot saved to OPFS/LocalStorage!');
+          return;
+        } catch (e) {
+          console.warn('[DosPlayZone] Save state error:', e);
+        }
+      }
       this.showToast('State snapshot saved to Slot 1!');
     });
 
@@ -596,11 +1053,14 @@ class EmulatorManager {
       this.showToast('State loaded successfully!');
     });
 
-    restartBtn?.addEventListener('click', () => {
+    restartBtn?.addEventListener('click', async () => {
       this.showToast('Rebooting emulator core...');
       const gameTitle = document.getElementById('player-game-title')?.textContent || 'Game';
       const system = (document.getElementById('player-system-badge')?.textContent?.toLowerCase() || 'dos') as any;
-      this.launchGame({ title: gameTitle, system });
+      await this.stopActiveRunner();
+      setTimeout(() => {
+        this.launchGame({ title: gameTitle, system });
+      }, 250);
     });
 
     // Nokia Keypad Audio / Click Feedback
@@ -801,7 +1261,7 @@ class EmulatorManager {
 
         const createChip = (label: string, onRemove: () => void) => {
           const chip = document.createElement('div');
-          chip.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[5px] bg-[#292929] border border-[#e5e7eb]/15 text-[11px] text-[#ffffff]';
+          chip.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[5px] bg-[#292929] border border-white/10 text-[11px] text-[#ffffff]';
           chip.innerHTML = `<span>${label}</span><button type="button" class="text-[#999999] hover:text-[#ffffff] cursor-pointer ml-0.5 leading-none text-[13px] font-bold">×</button>`;
           chip.querySelector('button')?.addEventListener('click', onRemove);
           chipsContainer.appendChild(chip);
@@ -985,9 +1445,10 @@ class EmulatorManager {
     document.querySelectorAll('.launch-game-btn').forEach((btn) => {
       btn.addEventListener('click', (e) => {
         const target = e.currentTarget as HTMLElement;
+        const gameId = target.getAttribute('data-game-id') || undefined;
         const title = target.getAttribute('data-game-title') || 'Game';
         const system = (target.getAttribute('data-system') || 'dos') as 'dos' | 'ps1' | 'java' | 'win95' | 'winxp';
-        this.launchGame({ title, system });
+        this.launchGame({ title, system, gameId });
       });
     });
 
@@ -1024,6 +1485,7 @@ class EmulatorManager {
         if (game === 'doom') {
           if (heroTitle) heroTitle.textContent = 'DOOM (1993) — Classic Shareware';
           if (heroBtn) {
+            heroBtn.setAttribute('data-game-id', 'doom-1993');
             heroBtn.setAttribute('data-game-title', 'DOOM (1993)');
             heroBtn.setAttribute('data-system', 'dos');
           }
@@ -1033,6 +1495,7 @@ class EmulatorManager {
         } else if (game === 'tekken') {
           if (heroTitle) heroTitle.textContent = 'Tekken 3 (1998) — Iron Fist Tournament';
           if (heroBtn) {
+            heroBtn.setAttribute('data-game-id', 'tekken-3');
             heroBtn.setAttribute('data-game-title', 'Tekken 3');
             heroBtn.setAttribute('data-system', 'ps1');
           }
@@ -1042,6 +1505,7 @@ class EmulatorManager {
         } else if (game === 'win95') {
           if (heroTitle) heroTitle.textContent = 'Windows 95 Live Desktop VM';
           if (heroBtn) {
+            heroBtn.setAttribute('data-game-id', 'windows-95-desktop');
             heroBtn.setAttribute('data-game-title', 'Windows 95 Live VM');
             heroBtn.setAttribute('data-system', 'win95');
           }
@@ -1054,9 +1518,10 @@ class EmulatorManager {
 
     heroBtn?.addEventListener('click', (e) => {
       const target = e.currentTarget as HTMLElement;
+      const gameId = target.getAttribute('data-game-id') || undefined;
       const title = target.getAttribute('data-game-title') || 'DOOM (1993)';
       const system = (target.getAttribute('data-system') || 'dos') as 'dos' | 'ps1' | 'java' | 'win95' | 'winxp';
-      this.launchGame({ title, system });
+      this.launchGame({ title, system, gameId });
     });
 
     // Hero Info button
@@ -1131,6 +1596,14 @@ class EmulatorManager {
       const val = (e.target as HTMLInputElement).value;
       if (volumeVal) volumeVal.textContent = `${val}%`;
       this.masterVolume = parseInt(val) / 100;
+      if (this.currentRunner && typeof this.currentRunner.setVolume === 'function') {
+        this.currentRunner.setVolume(this.isMuted ? 0 : this.masterVolume);
+      }
+      const gameIframe = document.getElementById('game-iframe') as HTMLIFrameElement | null;
+      gameIframe?.contentWindow?.postMessage({
+        type: 'set-volume',
+        volume: this.isMuted ? 0 : this.masterVolume
+      }, '*');
     });
 
     // CRT Choice Buttons

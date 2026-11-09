@@ -3,10 +3,10 @@
 ---
 
 <div id="controls-modal" class="fixed inset-0 z-50 flex items-center justify-center p-3 xs:p-4 bg-[#000000]/80 backdrop-blur-xs opacity-0 pointer-events-none transition-all duration-300">
-  <div class="relative w-full max-w-2xl rounded-[16px] sm:rounded-[24px] bg-[#212121] border border-[#e5e7eb]/15 p-4 xs:p-6 sm:p-8 overflow-y-auto max-h-[90vh] flex flex-col justify-between">
+  <div class="relative w-full max-w-2xl rounded-[16px] sm:rounded-[24px] bg-[#212121] border border-white/10 p-4 xs:p-6 sm:p-8 overflow-y-auto max-h-[90vh] flex flex-col justify-between">
     
     <!-- Close Button (7px radius) -->
-    <button id="close-controls-btn" class="absolute top-4 right-4 sm:top-5 sm:right-5 w-8 h-8 rounded-[7px] bg-[#292929] hover:bg-[#333333] text-[#999999] hover:text-[#ffffff] flex items-center justify-center border border-[#e5e7eb]/15 transition-colors cursor-pointer" title="Close configuration" aria-label="Close configuration modal">
+    <button id="close-controls-btn" class="absolute top-4 right-4 sm:top-5 sm:right-5 w-8 h-8 rounded-[7px] bg-[#292929] hover:bg-[#333333] text-[#999999] hover:text-[#ffffff] flex items-center justify-center border border-white/10 transition-colors cursor-pointer" title="Close configuration" aria-label="Close configuration modal">
       <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
       </svg>
@@ -20,7 +20,7 @@
       </h2>
 
       <!-- Tab Switcher inside Modal (Scrollable on small devices) -->
-      <div class="flex items-center gap-1.5 mt-3 sm:mt-4 p-1 bg-[#000000] rounded-[7px] border border-[#e5e7eb]/15 overflow-x-auto no-scrollbar">
+      <div class="flex items-center gap-1.5 mt-3 sm:mt-4 p-1 bg-[#000000] rounded-[7px] border border-white/10 overflow-x-auto no-scrollbar">
         <button class="config-tab-btn px-2.5 sm:px-3.5 py-1.5 rounded-[7px] text-[11px] sm:text-[12px] font-medium bg-[#292929] text-[#ffffff] cursor-pointer transition-colors whitespace-nowrap shrink-0" data-tab="keymap">
           Keyboard & Gamepad
         </button>
@@ -35,39 +35,69 @@
 
     <!-- Tab 1: Keymap & Gamepad -->
     <div id="tab-keymap" class="config-tab-content space-y-3 overflow-y-auto pr-1">
-      <div class="p-3 sm:p-3.5 rounded-[10px] bg-[#292929] border border-[#e5e7eb]/15">
-        <h4 class="text-[13px] sm:text-[14px] font-semibold text-[#ffffff] mb-2.5">
-          PlayStation 1 & MS-DOS Controls
+      <!-- Game-specific DOS Controls Guide -->
+      <div class="p-3 sm:p-3.5 rounded-[10px] bg-[#292929] border border-white/10">
+        <h4 class="text-[13px] sm:text-[14px] font-semibold text-[#ffffff] mb-2">
+          MS-DOS Game-Specific Controls
         </h4>
-        <div class="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-3 gap-2 text-[12px]">
-          <div class="p-2 rounded-[7px] bg-[#212121] border border-[#e5e7eb]/15 flex items-center justify-between">
-            <span class="text-[#999999]">Movement</span>
-            <span class="font-medium text-[#ffffff] bg-[#000000] px-2 py-0.5 rounded-[7px] border border-[#e5e7eb]/15">Arrows</span>
+        <div class="space-y-2 text-[11px] sm:text-[12px]">
+          <div class="p-2 rounded-[7px] bg-[#212121] border border-white/10">
+            <span class="font-semibold text-[#0075ff]">DOOM & Wolfenstein 3D:</span>
+            <span class="text-[#999999] ml-1">Joystick / WASD to move • <span class="text-white">Ctrl / F</span>: Shoot • <span class="text-white">Space / O</span>: Open Doors • <span class="text-white">Alt / S</span>: Strafe • <span class="text-white">1-7</span>: Weapons • <span class="text-white">Y</span>: Confirm</span>
           </div>
-          <div class="p-2 rounded-[7px] bg-[#212121] border border-[#e5e7eb]/15 flex items-center justify-between">
-            <span class="text-[#999999]">Cross / Action</span>
-            <span class="font-medium text-[#ffffff] bg-[#000000] px-2 py-0.5 rounded-[7px] border border-[#e5e7eb]/15">Z / Space</span>
+          <div class="p-2 rounded-[7px] bg-[#212121] border border-white/10">
+            <span class="font-semibold text-[#22c55e]">Dangerous Dave:</span>
+            <span class="text-[#999999] ml-1">Joystick / Arrows to move • <span class="text-white">↑</span>: Jump • <span class="text-white">F / Ctrl</span>: Gun • <span class="text-white">J / Alt</span>: Jetpack fly • <span class="text-white">P</span>: Jetpack on/off</span>
           </div>
-          <div class="p-2 rounded-[7px] bg-[#212121] border border-[#e5e7eb]/15 flex items-center justify-between">
-            <span class="text-[#999999]">Circle / Jump</span>
-            <span class="font-medium text-[#ffffff] bg-[#000000] px-2 py-0.5 rounded-[7px] border border-[#e5e7eb]/15">X</span>
+          <div class="p-2 rounded-[7px] bg-[#212121] border border-white/10">
+            <span class="font-semibold text-[#eab308]">Prince of Persia:</span>
+            <span class="text-[#999999] ml-1">Joystick to run • <span class="text-white">↑</span>: Jump/Climb • <span class="text-white">⚔ / Shift</span>: Sword Strike/Careful walk • <span class="text-white">↓</span>: Crouch • <span class="text-white">T</span>: Remaining Time</span>
           </div>
-          <div class="p-2 rounded-[7px] bg-[#212121] border border-[#e5e7eb]/15 flex items-center justify-between">
-            <span class="text-[#999999]">Square / Strafe</span>
-            <span class="font-medium text-[#ffffff] bg-[#000000] px-2 py-0.5 rounded-[7px] border border-[#e5e7eb]/15">A</span>
+          <div class="p-2 rounded-[7px] bg-[#212121] border border-white/10">
+            <span class="font-semibold text-[#f43f5e]">Digger & Pac-Man:</span>
+            <span class="text-[#999999] ml-1">Joystick / Arrow keys to turn • <span class="text-white">F / Space</span>: Fire missile • <span class="text-white">F10</span>: Pause • <span class="text-white">F7</span>: Music</span>
           </div>
-          <div class="p-2 rounded-[7px] bg-[#212121] border border-[#e5e7eb]/15 flex items-center justify-between">
-            <span class="text-[#999999]">Triangle / Menu</span>
-            <span class="font-medium text-[#ffffff] bg-[#000000] px-2 py-0.5 rounded-[7px] border border-[#e5e7eb]/15">S</span>
-          </div>
-          <div class="p-2 rounded-[7px] bg-[#212121] border border-[#e5e7eb]/15 flex items-center justify-between">
-            <span class="text-[#999999]">Start / Pause</span>
-            <span class="font-medium text-[#ffffff] bg-[#000000] px-2 py-0.5 rounded-[7px] border border-[#e5e7eb]/15">Enter</span>
+          <div class="p-2 rounded-[7px] bg-[#212121] border border-white/10">
+            <span class="font-semibold text-[#38bdf8]">Tetris & Arkanoid:</span>
+            <span class="text-[#999999] ml-1">Joystick / Left-Right to steer • <span class="text-white">↻</span>: Rotate • <span class="text-white">⤓</span>: Drop • <span class="text-white">🚀 / Space</span>: Launch ball / Laser</span>
           </div>
         </div>
       </div>
 
-      <div class="p-3 sm:p-3.5 rounded-[10px] bg-[#292929] border border-[#e5e7eb]/15">
+      <!-- General Keypad & Gamepad -->
+      <div class="p-3 sm:p-3.5 rounded-[10px] bg-[#292929] border border-white/10">
+        <h4 class="text-[13px] sm:text-[14px] font-semibold text-[#ffffff] mb-2.5">
+          General Emulation Speed & Shortcuts
+        </h4>
+        <div class="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-3 gap-2 text-[12px]">
+          <div class="p-2 rounded-[7px] bg-[#212121] border border-white/10 flex items-center justify-between">
+            <span class="text-[#999999]">Turbo Speed</span>
+            <span class="font-medium text-[#ffffff] bg-[#000000] px-2 py-0.5 rounded-[7px] border border-white/10">Sidebar TURBO</span>
+          </div>
+          <div class="p-2 rounded-[7px] bg-[#212121] border border-white/10 flex items-center justify-between">
+            <span class="text-[#999999]">CPU Cycles</span>
+            <span class="font-medium text-[#ffffff] bg-[#000000] px-2 py-0.5 rounded-[7px] border border-white/10">Sidebar Cycles</span>
+          </div>
+          <div class="p-2 rounded-[7px] bg-[#212121] border border-white/10 flex items-center justify-between">
+            <span class="text-[#999999]">Soft Keyboard</span>
+            <span class="font-medium text-[#ffffff] bg-[#000000] px-2 py-0.5 rounded-[7px] border border-white/10">Sidebar KBD</span>
+          </div>
+          <div class="p-2 rounded-[7px] bg-[#212121] border border-white/10 flex items-center justify-between">
+            <span class="text-[#999999]">Mouse Lock (FPS)</span>
+            <span class="font-medium text-[#ffffff] bg-[#000000] px-2 py-0.5 rounded-[7px] border border-white/10">Mouse Aim</span>
+          </div>
+          <div class="p-2 rounded-[7px] bg-[#212121] border border-white/10 flex items-center justify-between">
+            <span class="text-[#999999]">Quick Save</span>
+            <span class="font-medium text-[#ffffff] bg-[#000000] px-2 py-0.5 rounded-[7px] border border-white/10">F6 / Save icon</span>
+          </div>
+          <div class="p-2 rounded-[7px] bg-[#212121] border border-white/10 flex items-center justify-between">
+            <span class="text-[#999999]">Quick Load</span>
+            <span class="font-medium text-[#ffffff] bg-[#000000] px-2 py-0.5 rounded-[7px] border border-white/10">F7 / Load icon</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="p-3 sm:p-3.5 rounded-[10px] bg-[#292929] border border-white/10">
         <h4 class="text-[13px] sm:text-[14px] font-semibold text-[#ffffff] mb-1.5">
           Java (J2ME) Mobile Keypad
         </h4>
@@ -79,22 +109,22 @@
 
     <!-- Tab 2: Display & Audio -->
     <div id="tab-display" class="config-tab-content hidden space-y-3 overflow-y-auto pr-1">
-      <div class="p-3 sm:p-3.5 rounded-[10px] bg-[#292929] border border-[#e5e7eb]/15">
+      <div class="p-3 sm:p-3.5 rounded-[10px] bg-[#292929] border border-white/10">
         <h4 class="text-[13px] sm:text-[14px] font-semibold text-[#ffffff] mb-2.5">CRT Display Shaders</h4>
         <div class="grid grid-cols-3 gap-2">
           <button class="crt-choice-btn py-1.5 px-2 sm:px-3 rounded-[7px] bg-[#212121] text-[#ffffff] text-[11px] sm:text-[12px] font-medium border border-[#0075ff] transition-colors cursor-pointer text-center" data-filter="scanlines">
             Scanlines
           </button>
-          <button class="crt-choice-btn py-1.5 px-2 sm:px-3 rounded-[7px] bg-[#212121] text-[#999999] hover:text-[#ffffff] text-[11px] sm:text-[12px] font-medium border border-[#e5e7eb]/15 transition-colors cursor-pointer text-center" data-filter="none">
+          <button class="crt-choice-btn py-1.5 px-2 sm:px-3 rounded-[7px] bg-[#212121] text-[#999999] hover:text-[#ffffff] text-[11px] sm:text-[12px] font-medium border border-white/10 transition-colors cursor-pointer text-center" data-filter="none">
             Clean / Off
           </button>
-          <button class="crt-choice-btn py-1.5 px-2 sm:px-3 rounded-[7px] bg-[#212121] text-[#999999] hover:text-[#ffffff] text-[11px] sm:text-[12px] font-medium border border-[#e5e7eb]/15 transition-colors cursor-pointer text-center" data-filter="green">
+          <button class="crt-choice-btn py-1.5 px-2 sm:px-3 rounded-[7px] bg-[#212121] text-[#999999] hover:text-[#ffffff] text-[11px] sm:text-[12px] font-medium border border-white/10 transition-colors cursor-pointer text-center" data-filter="green">
             Phosphor
           </button>
         </div>
       </div>
 
-      <div class="p-3 sm:p-3.5 rounded-[10px] bg-[#292929] border border-[#e5e7eb]/15">
+      <div class="p-3 sm:p-3.5 rounded-[10px] bg-[#292929] border border-white/10">
         <div class="flex items-center justify-between mb-2">
           <h4 class="text-[13px] sm:text-[14px] font-semibold text-[#ffffff]">Master Sound Volume</h4>
           <span class="text-[12px] text-[#0075ff] font-medium" id="volume-val">100%</span>
@@ -105,7 +135,7 @@
 
     <!-- Tab 3: Saves & Storage -->
     <div id="tab-storage" class="config-tab-content hidden space-y-3 overflow-y-auto pr-1">
-      <div class="p-3 sm:p-3.5 rounded-[10px] bg-[#292929] border border-[#e5e7eb]/15">
+      <div class="p-3 sm:p-3.5 rounded-[10px] bg-[#292929] border border-white/10">
         <div class="flex items-center justify-between mb-1.5">
           <h4 class="text-[13px] sm:text-[14px] font-semibold text-[#ffffff]">Browser Storage</h4>
           <span class="text-[12px] text-[#ffffff] font-medium">IndexedDB</span>
@@ -114,10 +144,10 @@
           Game save states, memory cards, and configuration remain stored in your browser storage.
         </p>
         <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-          <button id="export-all-saves-btn" class="px-3.5 py-1.5 rounded-[7px] bg-[#212121] hover:bg-[#333333] text-[12px] font-medium text-[#ffffff] border border-[#e5e7eb]/15 transition-colors cursor-pointer text-center">
+          <button id="export-all-saves-btn" class="px-3.5 py-1.5 rounded-[7px] bg-[#212121] hover:bg-[#333333] text-[12px] font-medium text-[#ffffff] border border-white/10 transition-colors cursor-pointer text-center">
             Export Saves (.zip)
           </button>
-          <button id="clear-cache-btn" class="px-3.5 py-1.5 rounded-[7px] bg-[#212121] hover:bg-[#333333] text-[12px] font-medium text-[#999999] hover:text-[#ffffff] border border-[#e5e7eb]/15 transition-colors cursor-pointer text-center">
+          <button id="clear-cache-btn" class="px-3.5 py-1.5 rounded-[7px] bg-[#212121] hover:bg-[#333333] text-[12px] font-medium text-[#999999] hover:text-[#ffffff] border border-white/10 transition-colors cursor-pointer text-center">
             Clear Cache
           </button>
         </div>
@@ -125,7 +155,7 @@
     </div>
 
     <!-- Footer button: Primary CTA 7px radius, #0075ff -->
-    <div class="mt-5 sm:mt-6 pt-3 sm:pt-4 border-t border-[#e5e7eb]/15 flex justify-end">
+    <div class="mt-5 sm:mt-6 pt-3 sm:pt-4 border-t border-white/10 flex justify-end">
       <button id="close-modal-footer-btn" class="w-full sm:w-auto px-4 py-2 rounded-[7px] bg-[#0075ff] hover:brightness-110 text-[#ffffff] text-[13px] sm:text-[14px] font-medium transition-all cursor-pointer text-center">
         Done
       </button>
