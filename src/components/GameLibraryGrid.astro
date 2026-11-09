@@ -1,147 +1,20 @@
 ---
 // GameLibraryGrid.astro - Morphic Design System Compliant (100% Design.md & Fully Responsive)
+import allGames from '../data/index';
+
 interface Game {
   id: string;
   title: string;
   system: 'ps1' | 'dos' | 'java' | 'win95' | 'winxp';
   systemName: string;
-  year: string;
+  year: number | string;
   genre: string;
   coverImage: string;
   description: string;
 }
 
-const games: Game[] = [
-  // DOS Games
-  {
-    id: 'doom-1993',
-    title: 'DOOM (1993)',
-    system: 'dos',
-    systemName: 'MS-DOS',
-    year: '1993',
-    genre: 'FPS Action',
-    coverImage: 'https://images.unsplash.com/photo-1542751371-adc38448a05e?auto=format&fit=crop&w=600&q=80',
-    description: 'The legendary demon-slaying shooter that pioneered the FPS genre.'
-  },
-  {
-    id: 'prince-of-persia',
-    title: 'Prince of Persia',
-    system: 'dos',
-    systemName: 'MS-DOS',
-    year: '1989',
-    genre: 'Platformer',
-    coverImage: 'https://images.unsplash.com/photo-1579373903781-fd5c0c30c4cd?auto=format&fit=crop&w=600&q=80',
-    description: 'Survive traps, swordfights, and time limits in the Sultan dungeon.'
-  },
-  {
-    id: 'wolfenstein-3d',
-    title: 'Wolfenstein 3D',
-    system: 'dos',
-    systemName: 'MS-DOS',
-    year: '1992',
-    genre: 'FPS Stealth',
-    coverImage: 'https://images.unsplash.com/photo-1563089145-599997674d42?auto=format&fit=crop&w=600&q=80',
-    description: 'Escape Castle Wolfenstein and take down Axis strongholds.'
-  },
-
-  // PS1 Games
-  {
-    id: 'tekken-3',
-    title: 'Tekken 3',
-    system: 'ps1',
-    systemName: 'PlayStation 1',
-    year: '1998',
-    genre: '3D Fighting',
-    coverImage: 'https://images.unsplash.com/photo-1511512578047-dfb367046420?auto=format&fit=crop&w=600&q=80',
-    description: 'The crowning achievement of 3D martial arts fighting on PS1.'
-  },
-  {
-    id: 'crash-bandicoot-3',
-    title: 'Crash Bandicoot: Warped',
-    system: 'ps1',
-    systemName: 'PlayStation 1',
-    year: '1998',
-    genre: '3D Platformer',
-    coverImage: 'https://images.unsplash.com/photo-1550745165-9bc0b252726f?auto=format&fit=crop&w=600&q=80',
-    description: 'Travel through medieval, prehistoric, and futuristic realms.'
-  },
-  {
-    id: 'metal-gear-solid',
-    title: 'Metal Gear Solid',
-    system: 'ps1',
-    systemName: 'PlayStation 1',
-    year: '1998',
-    genre: 'Tactical Espionage',
-    coverImage: 'https://images.unsplash.com/photo-1538481199705-c710c4e965fc?auto=format&fit=crop&w=600&q=80',
-    description: 'Infiltrate Shadow Moses island as Solid Snake in this tactical masterpiece.'
-  },
-
-  // Java (J2ME) Games
-  {
-    id: 'bounce-tales',
-    title: 'Bounce Tales (Nokia)',
-    system: 'java',
-    systemName: 'Java J2ME',
-    year: '2008',
-    genre: 'Platformer',
-    coverImage: 'https://images.unsplash.com/photo-1526778548025-fa2f459cd5c1?auto=format&fit=crop&w=600&q=80',
-    description: 'The beloved red ball puzzle platformer on classic Nokia phones.'
-  },
-  {
-    id: 'diamond-rush',
-    title: 'Diamond Rush',
-    system: 'java',
-    systemName: 'Java J2ME',
-    year: '2006',
-    genre: 'Puzzle Adventure',
-    coverImage: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=600&q=80',
-    description: 'Gameloft classic boulder-dodging treasure hunt across Angkor Wat.'
-  },
-  {
-    id: 'doom-rpg',
-    title: 'Doom RPG',
-    system: 'java',
-    systemName: 'Java J2ME',
-    year: '2005',
-    genre: 'Turn-Based RPG',
-    coverImage: 'https://images.unsplash.com/photo-1509198397868-475647b2a1e5?auto=format&fit=crop&w=600&q=80',
-    description: 'John Carmack turn-based grid dungeon crawler on Martian base.'
-  },
-
-  // Windows 95
-  {
-    id: 'win95-desktop',
-    title: 'Windows 95 Live OS',
-    system: 'win95',
-    systemName: 'Windows 95',
-    year: '1995',
-    genre: 'Virtual PC',
-    coverImage: 'https://images.unsplash.com/photo-1607604276583-eef5d076aa5f?auto=format&fit=crop&w=600&q=80',
-    description: 'Bootable x86 virtual machine with Start Menu, Paint & Solitaire.'
-  },
-  {
-    id: 'space-cadet-pinball',
-    title: '3D Pinball: Space Cadet',
-    system: 'win95',
-    systemName: 'Windows 95',
-    year: '1995',
-    genre: 'Arcade Pinball',
-    coverImage: 'https://images.unsplash.com/photo-1579373903781-fd5c0c30c4cd?auto=format&fit=crop&w=600&q=80',
-    description: 'The iconic bundled Windows game with full space fleet missions.'
-  },
-
-  // Windows XP
-  {
-    id: 'winxp-desktop',
-    title: 'Windows XP Luna Edition',
-    system: 'winxp',
-    systemName: 'Windows XP',
-    year: '2001',
-    genre: 'Virtual PC',
-    coverImage: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=600&q=80',
-    description: 'Classic Bliss wallpaper desktop with support for retro Win32 apps.'
-  }
-];
+const games: Game[] = allGames as Game[];
+---
 ---
 
 <section id="library" class="mt-12 sm:mt-16 md:mt-20">

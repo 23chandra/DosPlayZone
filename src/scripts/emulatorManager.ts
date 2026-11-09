@@ -1,5 +1,5 @@
 // emulatorManager.ts - Client-side orchestration for Retro Web Emulators
-import gamesCatalog from '../data/games.json';
+import gamesCatalog from '../data/index';
 
 export interface LaunchOptions {
   title: string;
@@ -1490,7 +1490,7 @@ ${upperName}
             heroBtn.setAttribute('data-system', 'dos');
           }
           if (heroBadge) heroBadge.textContent = 'MS-DOS / DOSBox';
-          if (heroImg) heroImg.src = 'https://images.unsplash.com/photo-1542751371-adc38448a05e?auto=format&fit=crop&w=1600&q=80';
+          if (heroImg) heroImg.src = '/images/covers/doom-1993.jpg';
           if (heroDesc) heroDesc.textContent = 'You stepped into the Phobos research anomaly where teleportation experiments went catastrophically wrong. Blast through demonic hordes with pure 320x200 pixel glory.';
         } else if (game === 'tekken') {
           if (heroTitle) heroTitle.textContent = 'Tekken 3 (1998) — Iron Fist Tournament';
@@ -1500,7 +1500,7 @@ ${upperName}
             heroBtn.setAttribute('data-system', 'ps1');
           }
           if (heroBadge) heroBadge.textContent = 'PlayStation 1 (PSX)';
-          if (heroImg) heroImg.src = 'https://images.unsplash.com/photo-1511512578047-dfb367046420?auto=format&fit=crop&w=1600&q=80';
+          if (heroImg) heroImg.src = '/images/covers/tekken-3.jpg';
           if (heroDesc) heroDesc.textContent = 'Enter the King of Iron Fist Tournament 3. Fight as Jin Kazama, Eddy Gordo, and Paul Phoenix with 60 FPS polygon martial arts mastery.';
         } else if (game === 'win95') {
           if (heroTitle) heroTitle.textContent = 'Windows 95 Live Desktop VM';
@@ -1510,7 +1510,7 @@ ${upperName}
             heroBtn.setAttribute('data-system', 'win95');
           }
           if (heroBadge) heroBadge.textContent = 'Windows 95 Virtual PC';
-          if (heroImg) heroImg.src = 'https://images.unsplash.com/photo-1607604276583-eef5d076aa5f?auto=format&fit=crop&w=1600&q=80';
+          if (heroImg) heroImg.src = '/images/covers/windows-95-desktop.png';
           if (heroDesc) heroDesc.textContent = 'Boot directly into an authentic 1995 desktop environment with the classic Start Menu, MS Paint, Solitaire, and custom CD-ROM mounting.';
         }
       });

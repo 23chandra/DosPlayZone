@@ -1,0 +1,56 @@
+[
+  {
+    "id": "winxp-desktop",
+    "title": "Windows XP Luna Edition",
+    "system": "winxp",
+    "systemName": "Windows XP",
+    "year": 2001,
+    "era": "2001-2008",
+    "genre": "Virtual Desktop OS",
+    "genreCategory": "virtual-os",
+    "tags": [
+      "Windows XP",
+      "Bliss Wallpaper",
+      "Luna Theme",
+      "Win32 VM",
+      "x86"
+    ],
+    "coverImage": "/images/covers/winxp-desktop.png",
+    "description": "Classic Bliss wallpaper desktop with Start button, Windows Media Player, Internet Explorer, and Win32 support.",
+    "players": "Desktop",
+    "rating": "4.9",
+    "plays": "39.8k plays",
+    "badge": "LUNA OS",
+    "featured": true,
+    "romUrl": "",
+    "executable": "",
+    "size": "128 MB"
+  },
+  {
+    "id": "solitaire-xp",
+    "title": "Solitaire & Spider Solitaire",
+    "system": "winxp",
+    "systemName": "Windows XP",
+    "year": 2001,
+    "era": "2001-2008",
+    "genre": "Card Puzzle",
+    "genreCategory": "puzzle-strategy",
+    "tags": [
+      "Cards",
+      "Klondike",
+      "Spider",
+      "Bouncing Cards",
+      "Casual"
+    ],
+    "coverImage": "/images/covers/solitaire-xp.png",
+    "description": "The legendary deck-sorting card game with triumphant bouncing card cascade ending upon victory.",
+    "players": "1 Player",
+    "rating": "4.8",
+    "plays": "18.7k plays",
+    "badge": "CASUAL",
+    "featured": false,
+    "romUrl": "",
+    "executable": "",
+    "size": "2.1 MB"
+  }
+]
