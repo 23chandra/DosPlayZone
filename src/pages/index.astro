@@ -16,7 +16,7 @@ const platforms = [
     id: 'ps1',
     name: 'PlayStation 1',
     sub: 'PSX 32-Bit Core',
-    count: '6 Games',
+    count: `${allGames.filter(g => g.system === 'ps1').length} Games`,
     tag: '3D BIOS',
     link: '/library?system=ps1',
     icon: `<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 6H9M6 9h12a3 3 0 013 3v4a3 3 0 01-3 3H6a3 3 0 01-3-3v-4a3 3 0 013-3zm0 4h.01M9 13h.01M15 13h.01M18 13h.01"/></svg>`
@@ -25,7 +25,7 @@ const platforms = [
     id: 'dos',
     name: 'MS-DOS',
     sub: 'DOSBox Pure WASM',
-    count: '5 Games',
+    count: `${allGames.filter(g => g.system === 'dos').length} Games`,
     tag: '16/32-Bit',
     link: '/library?system=dos',
     icon: `<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>`
@@ -34,7 +34,7 @@ const platforms = [
     id: 'java',
     name: 'Java (J2ME)',
     sub: 'Nokia MIDP Virtual',
-    count: '4 Games',
+    count: `${allGames.filter(g => g.system === 'java').length} Games`,
     tag: 'Nokia 3310',
     link: '/library?system=java',
     icon: `<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>`
@@ -43,7 +43,7 @@ const platforms = [
     id: 'win95',
     name: 'Windows 95',
     sub: 'v86 Hardware PC',
-    count: '3 Games',
+    count: `${allGames.filter(g => g.system === 'win95').length} Games`,
     tag: 'x86 Virtual',
     link: '/library?system=win95',
     icon: `<svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M3 4.5l7-1v7.5H3V4.5zm8.5-1.2l9.5-1.3v8.8h-9.5V3.3zM3 13h7v7.5l-7-1V13zm8.5 0h9.5v8.8l-9.5-1.3V13z"/></svg>`
@@ -52,7 +52,7 @@ const platforms = [
     id: 'winxp',
     name: 'Windows XP',
     sub: 'Luna Edition 2001',
-    count: '2 Games',
+    count: `${allGames.filter(g => g.system === 'winxp').length} Games`,
     tag: 'Win32 VM',
     link: '/library?system=winxp',
     icon: `<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>`
@@ -66,7 +66,7 @@ const topPopularGames = allGames.filter(g => g.featured || parseFloat(g.rating) 
 const newOnSiteGames = allGames.filter(g => g.system === 'dos' || g.badge === 'CLASSIC' || g.badge === 'RETRO HIT').slice(0, 4);
 
 // 3. Handheld & Mobile Classics Spotlight
-const mobileNostalgia = allGames.filter(g => g.system === 'java' || g.genreCategory === 'arcade-racing').slice(0, 3);
+const mobileNostalgia = allGames.filter(g => g.system === 'java').slice(0, 3);
 ---
 
 <Layout title="DOSPLAYZONE — In-Browser PS1, MS-DOS, Java, Windows 95 & XP Emulator">
@@ -151,59 +151,100 @@ const mobileNostalgia = allGames.filter(g => g.system === 'java' || g.genreCateg
 						</h2>
 					</div>
 					
-					<a 
-						href="/library?sort=rating-desc" 
-						class="inline-flex items-center gap-1.5 text-[12px] sm:text-[13px] font-medium text-[#0075ff] hover:brightness-125 transition-colors self-start sm:self-auto shrink-0"
-					>
-						<span>Explore High Rated</span>
-						<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-							<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/>
-						</svg>
-					</a>
+					<div class="flex items-center gap-2 sm:gap-3 self-start sm:self-auto flex-wrap">
+						<!-- View Switcher -->
+						<div class="view-switcher-bar flex items-center gap-0.5 p-0.5 bg-[#212121] border border-white/10 rounded-[7px] shrink-0">
+							<button 
+								type="button" 
+								class="view-mode-btn is-active px-2 py-1 rounded-[5px] text-[11px] font-medium flex items-center gap-1 transition-colors cursor-pointer"
+								data-view="grid"
+								title="Grid View (Classic Cards)"
+							>
+								<svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
+									<path d="M4 4h7v7H4V4zm0 9h7v7H4v-7zm9-9h7v7h-7V4zm0 9h7v7h-7v-7z"/>
+								</svg>
+								<span class="hidden md:inline">Grid</span>
+							</button>
+							<button 
+								type="button" 
+								class="view-mode-btn px-2 py-1 rounded-[5px] text-[11px] font-medium flex items-center gap-1 transition-colors cursor-pointer"
+								data-view="list"
+								title="One Line View (Single Row List)"
+							>
+								<svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
+									<path d="M4 6h16v2H4V6zm0 5h16v2H4v-2zm0 5h16v2H4v-2z"/>
+								</svg>
+								<span class="hidden md:inline">One Line</span>
+							</button>
+							<button 
+								type="button" 
+								class="view-mode-btn px-2 py-1 rounded-[5px] text-[11px] font-medium flex items-center gap-1 transition-colors cursor-pointer"
+								data-view="compact"
+								title="Compact View (Dense)"
+							>
+								<svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
+									<path d="M3 3h4v4H3V3zm7 0h4v4h-4V3zm7 0h4v4h-4V3zm-14 7h4v4H3v-4zm7 0h4v4h-4v-4zm7 0h4v4h-4v-4zm-14 7h4v4H3v-4zm7 0h4v4h-4v-4zm7 0h4v4h-4v-4z"/>
+								</svg>
+								<span class="hidden md:inline">Compact</span>
+							</button>
+						</div>
+
+						<a 
+							href="/library?sort=rating-desc" 
+							class="inline-flex items-center gap-1 text-[12px] sm:text-[13px] font-medium text-[#0075ff] hover:brightness-125 transition-colors shrink-0"
+						>
+							<span>Explore High Rated</span>
+							<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+								<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/>
+							</svg>
+						</a>
+					</div>
 				</div>
 
-				<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
+				<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4 switchable-games-grid">
 					{topPopularGames.map((game) => (
 						<div 
 							class="game-card bg-[#212121] rounded-[10px] border border-white/10 p-3 flex flex-col justify-between transition-all duration-200 hover:border-white/20 group cursor-pointer"
 							data-system={game.system}
 							data-title={game.title.toLowerCase()}
 						>
-							<div>
-								<div class="relative h-36 xs:h-40 overflow-hidden rounded-t-[10px] bg-[#292929]">
+							<div class="card-main-wrap">
+								<div class="card-image-wrap relative h-36 xs:h-40 overflow-hidden rounded-t-[10px] bg-[#292929]">
 									<img 
 										src={game.coverImage} 
 										alt={game.title} 
 										class="w-full h-full object-cover brightness-80 group-hover:brightness-100 transition-all duration-300"
 										loading="lazy"
+										referrerpolicy="no-referrer"
+										onerror="this.onerror=null;this.src='/images/covers/retro-default.svg'"
 									/>
-									<div class="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-[100px] bg-[#000000]/80 backdrop-blur-md border border-white/10 text-[10px] font-medium text-[#ffffff]">
+									<div class="card-badge-system absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-[100px] bg-[#000000]/80 backdrop-blur-md border border-white/10 text-[10px] font-medium text-[#ffffff]">
 										{game.systemName}
 									</div>
 
-									<div class="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-[100px] bg-[#0075ff] text-[9px] font-bold text-[#ffffff] uppercase tracking-wider shadow-sm">
+									<div class="card-badge-year absolute top-2.5 right-2.5 px-2.5 py-0.5 rounded-[100px] bg-[#0075ff] text-[9px] font-bold text-[#ffffff] uppercase tracking-wider shadow-sm">
 										{game.badge}
 									</div>
 								</div>
 
-								<div class="pt-3">
-									<div class="flex items-center justify-between text-[11px] text-[#737373] mb-1">
+								<div class="card-info-wrap pt-3">
+									<div class="card-meta-row flex items-center justify-between text-[11px] text-[#737373] mb-1">
 										<span class="text-[#0075ff] font-medium">{game.genre}</span>
 										<span class="text-[#ffaa00] font-semibold">★ {game.rating}</span>
 									</div>
 
-									<h3 class="text-[14px] font-semibold text-[#ffffff] line-clamp-1 leading-[1.33] group-hover:text-[#0075ff] transition-colors">
+									<h3 class="card-title text-[14px] font-semibold text-[#ffffff] line-clamp-1 leading-[1.33] group-hover:text-[#0075ff] transition-colors">
 										{game.title}
 									</h3>
 									
-									<p class="text-[12px] text-[#999999] mt-1 leading-[1.4] line-clamp-2 font-normal">
+									<p class="card-desc text-[12px] text-[#999999] mt-1 leading-[1.4] line-clamp-2 font-normal">
 										{game.description}
 									</p>
 								</div>
 							</div>
 
-							<div class="mt-4 pt-3 border-t border-white/10 flex items-center justify-between">
-								<span class="text-[11px] text-[#737373] font-normal">
+							<div class="card-footer-row mt-4 pt-3 border-t border-white/10 flex items-center justify-between">
+								<span class="card-status-text text-[11px] text-[#737373] font-normal">
 									{game.plays}
 								</span>
 
@@ -212,6 +253,8 @@ const mobileNostalgia = allGames.filter(g => g.system === 'java' || g.genreCateg
 									data-game-id={game.id}
 									data-game-title={game.title}
 									data-system={game.system}
+									data-rom-url={game.romUrl}
+									data-executable={game.executable}
 								>
 									<svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
 										<path d="M8 5v14l11-7z"/>
@@ -239,59 +282,100 @@ const mobileNostalgia = allGames.filter(g => g.system === 'java' || g.genreCateg
 						</h2>
 					</div>
 					
-					<a 
-						href="/library?sort=year-desc" 
-						class="inline-flex items-center gap-1.5 text-[12px] sm:text-[13px] font-medium text-[#0075ff] hover:brightness-125 transition-colors self-start sm:self-auto shrink-0"
-					>
-						<span>Browse New Arrivals</span>
-						<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-							<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/>
-						</svg>
-					</a>
+					<div class="flex items-center gap-2 sm:gap-3 self-start sm:self-auto flex-wrap">
+						<!-- View Switcher -->
+						<div class="view-switcher-bar flex items-center gap-0.5 p-0.5 bg-[#212121] border border-white/10 rounded-[7px] shrink-0">
+							<button 
+								type="button" 
+								class="view-mode-btn is-active px-2 py-1 rounded-[5px] text-[11px] font-medium flex items-center gap-1 transition-colors cursor-pointer"
+								data-view="grid"
+								title="Grid View (Classic Cards)"
+							>
+								<svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
+									<path d="M4 4h7v7H4V4zm0 9h7v7H4v-7zm9-9h7v7h-7V4zm0 9h7v7h-7v-7z"/>
+								</svg>
+								<span class="hidden md:inline">Grid</span>
+							</button>
+							<button 
+								type="button" 
+								class="view-mode-btn px-2 py-1 rounded-[5px] text-[11px] font-medium flex items-center gap-1 transition-colors cursor-pointer"
+								data-view="list"
+								title="One Line View (Single Row List)"
+							>
+								<svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
+									<path d="M4 6h16v2H4V6zm0 5h16v2H4v-2zm0 5h16v2H4v-2z"/>
+								</svg>
+								<span class="hidden md:inline">One Line</span>
+							</button>
+							<button 
+								type="button" 
+								class="view-mode-btn px-2 py-1 rounded-[5px] text-[11px] font-medium flex items-center gap-1 transition-colors cursor-pointer"
+								data-view="compact"
+								title="Compact View (Dense)"
+							>
+								<svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
+									<path d="M3 3h4v4H3V3zm7 0h4v4h-4V3zm7 0h4v4h-4V3zm-14 7h4v4H3v-4zm7 0h4v4h-4v-4zm7 0h4v4h-4v-4zm-14 7h4v4H3v-4zm7 0h4v4h-4v-4zm7 0h4v4h-4v-4z"/>
+								</svg>
+								<span class="hidden md:inline">Compact</span>
+							</button>
+						</div>
+
+						<a 
+							href="/library?sort=year-desc" 
+							class="inline-flex items-center gap-1 text-[12px] sm:text-[13px] font-medium text-[#0075ff] hover:brightness-125 transition-colors shrink-0"
+						>
+							<span>Browse New Arrivals</span>
+							<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+								<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/>
+							</svg>
+						</a>
+					</div>
 				</div>
 
-				<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
+				<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4 switchable-games-grid">
 					{newOnSiteGames.map((game) => (
 						<div 
 							class="game-card bg-[#212121] rounded-[10px] border border-white/10 p-3 flex flex-col justify-between transition-all duration-200 hover:border-white/20 group cursor-pointer"
 							data-system={game.system}
 							data-title={game.title.toLowerCase()}
 						>
-							<div>
-								<div class="relative h-36 xs:h-40 overflow-hidden rounded-t-[10px] bg-[#292929]">
+							<div class="card-main-wrap">
+								<div class="card-image-wrap relative h-36 xs:h-40 overflow-hidden rounded-t-[10px] bg-[#292929]">
 									<img 
 										src={game.coverImage} 
 										alt={game.title} 
 										class="w-full h-full object-cover brightness-80 group-hover:brightness-100 transition-all duration-300"
 										loading="lazy"
+										referrerpolicy="no-referrer"
+										onerror="this.onerror=null;this.src='/images/covers/retro-default.svg'"
 									/>
-									<div class="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-[100px] bg-[#000000]/80 backdrop-blur-md border border-white/10 text-[10px] font-medium text-[#ffffff]">
+									<div class="card-badge-system absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-[100px] bg-[#000000]/80 backdrop-blur-md border border-white/10 text-[10px] font-medium text-[#ffffff]">
 										{game.systemName}
 									</div>
 
-									<div class="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-[100px] bg-[#22c55e] text-[9px] font-bold text-[#000000] uppercase tracking-wider">
+									<div class="card-badge-year absolute top-2.5 right-2.5 px-2.5 py-0.5 rounded-[100px] bg-[#22c55e] text-[9px] font-bold text-[#000000] uppercase tracking-wider">
 										{game.badge}
 									</div>
 								</div>
 
-								<div class="pt-3">
-									<div class="flex items-center justify-between text-[11px] text-[#737373] mb-1">
+								<div class="card-info-wrap pt-3">
+									<div class="card-meta-row flex items-center justify-between text-[11px] text-[#737373] mb-1">
 										<span class="text-[#0075ff] font-medium">{game.genre}</span>
 										<span class="text-[#999999]">{game.year}</span>
 									</div>
 
-									<h3 class="text-[14px] font-semibold text-[#ffffff] line-clamp-1 leading-[1.33] group-hover:text-[#0075ff] transition-colors">
+									<h3 class="card-title text-[14px] font-semibold text-[#ffffff] line-clamp-1 leading-[1.33] group-hover:text-[#0075ff] transition-colors">
 										{game.title}
 									</h3>
 									
-									<p class="text-[12px] text-[#999999] mt-1 leading-[1.4] line-clamp-2 font-normal">
+									<p class="card-desc text-[12px] text-[#999999] mt-1 leading-[1.4] line-clamp-2 font-normal">
 										{game.description}
 									</p>
 								</div>
 							</div>
 
-							<div class="mt-4 pt-3 border-t border-white/10 flex items-center justify-between">
-								<span class="text-[11px] text-[#22c55e] font-medium flex items-center gap-1">
+							<div class="card-footer-row mt-4 pt-3 border-t border-white/10 flex items-center justify-between">
+								<span class="card-status-text text-[11px] text-[#22c55e] font-medium flex items-center gap-1">
 									<span class="w-1.5 h-1.5 rounded-full bg-[#22c55e]"></span>
 									Tested Ready
 								</span>
@@ -301,6 +385,8 @@ const mobileNostalgia = allGames.filter(g => g.system === 'java' || g.genreCateg
 									data-game-id={game.id}
 									data-game-title={game.title}
 									data-system={game.system}
+									data-rom-url={game.romUrl}
+									data-executable={game.executable}
 								>
 									<svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
 										<path d="M8 5v14l11-7z"/>
@@ -351,6 +437,8 @@ const mobileNostalgia = allGames.filter(g => g.system === 'java' || g.genreCateg
 										alt={game.title} 
 										class="w-12 h-12 rounded-[7px] object-cover shrink-0 brightness-90 group-hover:brightness-100"
 										loading="lazy"
+										referrerpolicy="no-referrer"
+										onerror="this.onerror=null;this.src='/images/covers/retro-default.svg'"
 									/>
 									<div class="min-w-0">
 										<h4 class="text-[13px] font-semibold text-[#ffffff] truncate group-hover:text-[#0075ff] transition-colors">
@@ -367,6 +455,8 @@ const mobileNostalgia = allGames.filter(g => g.system === 'java' || g.genreCateg
 										data-game-id={game.id}
 										data-game-title={game.title}
 										data-system={game.system}
+										data-rom-url={game.romUrl}
+										data-executable={game.executable}
 									>
 										<span>Play</span>
 										<svg class="w-3 h-3 fill-current" viewBox="0 0 24 24">

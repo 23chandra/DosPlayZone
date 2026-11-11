@@ -15,7 +15,7 @@
       "Minesweeper",
       "Solitaire"
     ],
-    "coverImage": "/images/covers/windows-95-desktop.png",
+    "coverImage": "https://images.igdb.com/igdb/image/upload/t_cover_big/co2040.jpg",
     "description": "Full Windows 95 OSR2 environment in x86 WASM with Solitaire, Minesweeper, and Paintbrush.",
     "players": "Desktop",
     "rating": "4.9",
@@ -42,7 +42,7 @@
       "Nostalgia",
       "Arcade"
     ],
-    "coverImage": "/images/covers/space-cadet-pinball.png",
+    "coverImage": "https://images.igdb.com/igdb/image/upload/t_cover_big/co1y3b.jpg",
     "description": "The iconic bundled Windows pinball table featuring space fleet missions, hyperspace ramps, and field bumpers.",
     "players": "1-4 Players",
     "rating": "4.9",

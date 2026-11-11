@@ -15,7 +15,7 @@
       "Jin Kazama",
       "Arcade Port"
     ],
-    "coverImage": "/images/covers/tekken-3.jpg",
+    "coverImage": "https://images.igdb.com/igdb/image/upload/t_cover_big/co20vo.jpg",
     "description": "The pinnacle martial arts 3D tournament fighter with iconic 60FPS fluid combos and Tekken Force.",
     "players": "1-2 Players",
     "rating": "5.0",
@@ -42,7 +42,7 @@
       "Time Travel",
       "PlayStation"
     ],
-    "coverImage": "/images/covers/crash-bandicoot-3.jpg",
+    "coverImage": "https://images.igdb.com/igdb/image/upload/t_cover_big/co1x77.jpg",
     "description": "Travel through medieval, prehistoric, and futuristic realms collecting crystals to stop Dr. Neo Cortex.",
     "players": "1 Player",
     "rating": "4.9",
@@ -69,7 +69,7 @@
       "Solid Snake",
       "Voice Acting"
     ],
-    "coverImage": "/images/covers/metal-gear-solid.png",
+    "coverImage": "https://images.igdb.com/igdb/image/upload/t_cover_big/co1tnt.jpg",
     "description": "Infiltrate Shadow Moses island as Solid Snake in this cinematic stealth epic directed by Hideo Kojima.",
     "players": "1 Player",
     "rating": "5.0",
@@ -96,7 +96,7 @@
       "2D Masterpiece",
       "Soundtrack"
     ],
-    "coverImage": "/images/covers/castlevania-sotn.jpg",
+    "coverImage": "https://images.igdb.com/igdb/image/upload/t_cover_big/co1r76.jpg",
     "description": "Explore Dracula inverted castle as Alucard in the genre-defining action RPG with orchestral music.",
     "players": "1 Player",
     "rating": "5.0",
@@ -123,7 +123,7 @@
       "Leon Kennedy",
       "Raccoon City"
     ],
-    "coverImage": "/images/covers/resident-evil-2.png",
+    "coverImage": "https://images.igdb.com/igdb/image/upload/t_cover_big/co1r7v.jpg",
     "description": "Survive the biological outbreak in Raccoon City police department with Leon S. Kennedy and Claire Redfield.",
     "players": "1 Player",
     "rating": "4.9",

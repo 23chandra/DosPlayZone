@@ -13,7 +13,7 @@ const {
   titleLine2 = "The Hellgate On Phobos",
   system = "MS-DOS Core",
   description = "You stepped into the Phobos research anomaly where teleportation experiments went catastrophically wrong. Blast through demonic legions in 320x200 pixel glory.",
-  coverImage = "/images/covers/doom-1993.jpg"
+  coverImage = "https://media.rawg.io/media/games/d58/d588947d4286e7b5e0e12e1bea7d9844.jpg"
 } = Astro.props;
 ---
 
@@ -24,6 +24,8 @@ const {
       src={coverImage} 
       alt={titleLine1} 
       class="w-full h-full object-cover object-center brightness-40 sm:brightness-50 contrast-110 transition-transform duration-700"
+      referrerpolicy="no-referrer"
+      onerror="this.onerror=null;this.src='/images/covers/retro-default.svg'"
     />
     <div class="absolute inset-0 bg-gradient-to-t from-[#212121] via-[#212121]/80 to-[#212121]/40 sm:to-transparent"></div>
     <div class="absolute inset-0 bg-gradient-to-r from-[#212121] via-[#212121]/70 to-[#212121]/20 sm:to-transparent"></div>

@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" width="100%" height="100%">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#121316"/>
+      <stop offset="50%" stop-color="#1a1c23"/>
+      <stop offset="100%" stop-color="#0e0f12"/>
+    </linearGradient>
+    <pattern id="dotGrid" x="0" y="0" width="20" height="20" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#ffffff" fill-opacity="0.06"/>
+    </pattern>
+  </defs>
+  
+  <!-- Background -->
+  <rect width="400" height="300" fill="url(#bgGrad)"/>
+  <rect width="400" height="300" fill="url(#dotGrid)"/>
+  
+  <!-- Center Glow -->
+  <circle cx="200" cy="140" r="70" fill="#3b82f6" fill-opacity="0.12" filter="blur(20px)"/>
+  
+  <!-- Retro Gamepad Icon -->
+  <g transform="translate(150, 95)" fill="none" stroke="#60a5fa" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity="0.85">
+    <rect x="0" y="10" width="100" height="60" rx="18" fill="#1e2230" stroke="#3b82f6" stroke-width="2.5"/>
+    <!-- D-Pad -->
+    <path d="M 28 32 L 28 48 M 20 40 L 36 40" stroke="#93c5fd" stroke-width="3.5"/>
+    <!-- Action Buttons -->
+    <circle cx="70" cy="35" r="4" fill="#ef4444" stroke="none"/>
+    <circle cx="80" cy="45" r="4" fill="#3b82f6" stroke="none"/>
+    <circle cx="62" cy="45" r="4" fill="#eab308" stroke="none"/>
+    <circle cx="72" cy="55" r="4" fill="#22c55e" stroke="none"/>
+    <!-- Select/Start -->
+    <line x1="44" y1="46" x2="49" y2="46" stroke="#64748b" stroke-width="2"/>
+    <line x1="53" y1="46" x2="58" y2="46" stroke="#64748b" stroke-width="2"/>
+  </g>
+  
+  <!-- Retro Gaming Badge -->
+  <g transform="translate(200, 205)">
+    <text text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="700" letter-spacing="2" fill="#94a3b8">
+      RETRO CLASSIC
+    </text>
+  </g>
+</svg>

@@ -284,4 +284,264 @@ body {
   transform: translateY(1px) !important;
 }
 
+/* ==========================================================================
+   Game Library & Home Section: View Switcher Modes (Grid, One-Line, Compact)
+   ========================================================================== */
+
+/* Active/Inactive Switcher Button Styling */
+.view-mode-btn {
+  color: #999999;
+}
+.view-mode-btn:hover {
+  color: #ffffff;
+  background-color: #292929;
+}
+.view-mode-btn.is-active {
+  background-color: #0075ff !important;
+  color: #ffffff !important;
+  box-shadow: 0 1px 3px rgba(0, 117, 255, 0.35);
+}
+
+#empty-library-state.hidden {
+  display: none !important;
+}
+
+/* 1. One-Line / List View Mode (Compact Horizontal Rows) */
+#games-grid.view-mode-list,
+.switchable-games-grid.view-mode-list {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 8px !important;
+}
+
+#games-grid.view-mode-list .game-card,
+.switchable-games-grid.view-mode-list .game-card {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  padding: 8px 14px !important;
+  min-height: 58px !important;
+  gap: 12px !important;
+  border-radius: 8px !important;
+  background-color: #212121 !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  transition: all 0.15s ease !important;
+}
+
+#games-grid.view-mode-list .game-card:hover,
+.switchable-games-grid.view-mode-list .game-card:hover {
+  background-color: #262626 !important;
+  border-color: rgba(255, 255, 255, 0.22) !important;
+  transform: translateX(2px);
+}
+
+#games-grid.view-mode-list .game-card.hidden,
+#games-grid.view-mode-list .game-card[style*="display: none"],
+.switchable-games-grid.view-mode-list .game-card.hidden,
+.switchable-games-grid.view-mode-list .game-card[style*="display: none"] {
+  display: none !important;
+}
+
+#games-grid.view-mode-list .card-main-wrap,
+.switchable-games-grid.view-mode-list .card-main-wrap {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  gap: 12px !important;
+}
+
+#games-grid.view-mode-list .card-image-wrap,
+.switchable-games-grid.view-mode-list .card-image-wrap {
+  width: 44px !important;
+  height: 44px !important;
+  min-width: 44px !important;
+  border-radius: 6px !important;
+  overflow: hidden !important;
+  margin: 0 !important;
+  flex-shrink: 0 !important;
+  position: relative !important;
+}
+
+/* Hide floating corner badges in small list thumbnail */
+#games-grid.view-mode-list .card-image-wrap .card-badge-system,
+#games-grid.view-mode-list .card-image-wrap .card-badge-year,
+.switchable-games-grid.view-mode-list .card-image-wrap .card-badge-system,
+.switchable-games-grid.view-mode-list .card-image-wrap .card-badge-year {
+  display: none !important;
+}
+
+#games-grid.view-mode-list .card-info-wrap,
+.switchable-games-grid.view-mode-list .card-info-wrap {
+  padding-top: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: center !important;
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  gap: 2px !important;
+}
+
+@media (min-width: 768px) {
+  #games-grid.view-mode-list .card-info-wrap,
+  .switchable-games-grid.view-mode-list .card-info-wrap {
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 16px !important;
+  }
+}
+
+#games-grid.view-mode-list .card-title,
+.switchable-games-grid.view-mode-list .card-title {
+  font-size: 13.5px !important;
+  font-weight: 600 !important;
+  color: #ffffff !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  line-height: 1.3 !important;
+  min-width: 0 !important;
+}
+
+#games-grid.view-mode-list .card-desc,
+#games-grid.view-mode-list .card-tags-row,
+.switchable-games-grid.view-mode-list .card-desc,
+.switchable-games-grid.view-mode-list .card-tags-row {
+  display: none !important;
+}
+
+#games-grid.view-mode-list .card-meta-row,
+.switchable-games-grid.view-mode-list .card-meta-row {
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  margin-bottom: 0 !important;
+  font-size: 11px !important;
+  color: #737373 !important;
+  flex-shrink: 0 !important;
+}
+
+#games-grid.view-mode-list .card-footer-row,
+.switchable-games-grid.view-mode-list .card-footer-row {
+  margin-top: 0 !important;
+  padding-top: 0 !important;
+  border-top: none !important;
+  flex-shrink: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 12px !important;
+}
+
+#games-grid.view-mode-list .card-status-text,
+.switchable-games-grid.view-mode-list .card-status-text {
+  display: none !important;
+}
+
+@media (min-width: 640px) {
+  #games-grid.view-mode-list .card-status-text,
+  .switchable-games-grid.view-mode-list .card-status-text {
+    display: inline-flex !important;
+  }
+}
+
+#games-grid.view-mode-list .launch-game-btn,
+.switchable-games-grid.view-mode-list .launch-game-btn {
+  padding: 5px 12px !important;
+  font-size: 11.5px !important;
+  height: 30px !important;
+  border-radius: 6px !important;
+}
+
+/* 2. Compact View Mode (Dense multi-column game cover wall) */
+#games-grid.view-mode-compact,
+.switchable-games-grid.view-mode-compact {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 10px !important;
+}
+
+@media (min-width: 640px) {
+  #games-grid.view-mode-compact,
+  .switchable-games-grid.view-mode-compact {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+}
+
+@media (min-width: 768px) {
+  #games-grid.view-mode-compact,
+  .switchable-games-grid.view-mode-compact {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  }
+}
+
+@media (min-width: 1024px) {
+  #games-grid.view-mode-compact,
+  .switchable-games-grid.view-mode-compact {
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+  }
+}
+
+@media (min-width: 1280px) {
+  #games-grid.view-mode-compact,
+  .switchable-games-grid.view-mode-compact {
+    grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+  }
+}
+
+#games-grid.view-mode-compact .game-card,
+.switchable-games-grid.view-mode-compact .game-card {
+  padding: 8px !important;
+  border-radius: 8px !important;
+}
+
+#games-grid.view-mode-compact .card-image-wrap,
+.switchable-games-grid.view-mode-compact .card-image-wrap {
+  height: 110px !important;
+  border-radius: 6px !important;
+}
+
+#games-grid.view-mode-compact .card-info-wrap,
+.switchable-games-grid.view-mode-compact .card-info-wrap {
+  padding-top: 6px !important;
+}
+
+#games-grid.view-mode-compact .card-title,
+.switchable-games-grid.view-mode-compact .card-title {
+  font-size: 12px !important;
+  line-height: 1.25 !important;
+}
+
+#games-grid.view-mode-compact .card-meta-row,
+.switchable-games-grid.view-mode-compact .card-meta-row {
+  font-size: 10px !important;
+  margin-bottom: 2px !important;
+}
+
+#games-grid.view-mode-compact .card-desc,
+#games-grid.view-mode-compact .card-tags-row,
+#games-grid.view-mode-compact .card-status-text,
+.switchable-games-grid.view-mode-compact .card-desc,
+.switchable-games-grid.view-mode-compact .card-tags-row,
+.switchable-games-grid.view-mode-compact .card-status-text {
+  display: none !important;
+}
+
+#games-grid.view-mode-compact .card-footer-row,
+.switchable-games-grid.view-mode-compact .card-footer-row {
+  margin-top: 6px !important;
+  padding-top: 6px !important;
+  justify-content: flex-end !important;
+}
+
+#games-grid.view-mode-compact .launch-game-btn,
+.switchable-games-grid.view-mode-compact .launch-game-btn {
+  padding: 3px 8px !important;
+  font-size: 10.5px !important;
+  height: 24px !important;
+}
+
+
 
