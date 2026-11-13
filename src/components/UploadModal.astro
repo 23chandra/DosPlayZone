@@ -19,7 +19,7 @@
         Upload Your Game ROM
       </h2>
       <p class="text-[13px] sm:text-[14px] text-[#999999] leading-[1.5] tracking-[-0.14px] mt-1 font-normal">
-        Drag & drop any PS1, DOS, Java J2ME, or Windows 95/XP game file. All execution runs locally inside WebAssembly.
+        Drag & drop any Windows XP / Win32 (.exe, .zip), MS-DOS (.zip, .exe, .com), or Java J2ME (.jar) game file. All execution runs locally inside WebAssembly.
       </p>
     </div>
 
@@ -28,7 +28,7 @@
       id="dropzone" 
       class="border-2 border-dashed border-white/15 hover:border-[#0075ff] rounded-[10px] p-5 sm:p-8 flex flex-col items-center justify-center text-center bg-[#292929] transition-colors cursor-pointer group"
     >
-      <input type="file" id="rom-file-input" class="hidden" accept=".bin,.cue,.iso,.chd,.pbp,.zip,.exe,.com,.jar,.jad,.img,.vhd" />
+      <input type="file" id="rom-file-input" class="hidden" accept=".zip,.exe,.com,.bat,.jar,.jad" />
       
       <div class="w-10 sm:w-12 h-10 sm:h-12 rounded-[7px] bg-[#212121] text-[#999999] group-hover:text-[#ffffff] flex items-center justify-center mb-2.5 sm:mb-3 transition-colors">
         <svg class="w-5 sm:w-6 h-5 sm:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -37,19 +37,26 @@
       </div>
 
       <span class="text-[13px] sm:text-[14px] font-medium text-[#ffffff]">
-        Drag & drop game ROM / ISO / ZIP / JAR here
+        Drag & drop Windows XP (.exe, .zip), MS-DOS (.zip, .exe), or Java (.jar) file here
       </span>
       <span class="text-[11px] sm:text-[12px] text-[#999999] mt-1">
         or <span class="text-[#0075ff] underline underline-offset-2">browse files from computer</span>
       </span>
 
       <!-- Supported File Formats Tags -->
-      <div class="flex flex-wrap items-center justify-center gap-1 sm:gap-1.5 mt-4 sm:mt-5 pt-3 sm:pt-4 border-t border-white/10 max-w-md">
-        <span class="text-[10px] sm:text-[11px] px-2 py-0.5 rounded-[7px] bg-[#212121] text-[#999999] border border-white/10">PS1: .bin .cue .iso</span>
-        <span class="text-[10px] sm:text-[11px] px-2 py-0.5 rounded-[7px] bg-[#212121] text-[#999999] border border-white/10">DOS: .zip .exe .com</span>
-        <span class="text-[10px] sm:text-[11px] px-2 py-0.5 rounded-[7px] bg-[#212121] text-[#999999] border border-white/10">Java: .jar .jad</span>
-        <span class="text-[10px] sm:text-[11px] px-2 py-0.5 rounded-[7px] bg-[#212121] text-[#999999] border border-white/10">Win: .img .iso .exe</span>
+      <div class="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 mt-4 sm:mt-5 pt-3 sm:pt-4 border-t border-white/10 max-w-md">
+        <span class="text-[10px] sm:text-[11px] px-2.5 py-1 rounded-[7px] bg-[#212121] text-[#00c8ff] border border-[#00c8ff]/30 font-medium">Windows XP: .exe .zip</span>
+        <span class="text-[10px] sm:text-[11px] px-2.5 py-1 rounded-[7px] bg-[#212121] text-[#0075ff] border border-[#0075ff]/30 font-medium">MS-DOS: .zip .exe .com</span>
+        <span class="text-[10px] sm:text-[11px] px-2.5 py-1 rounded-[7px] bg-[#212121] text-[#00ff66] border border-[#00ff66]/30 font-medium">Java (J2ME): .jar</span>
       </div>
+    </div>
+
+    <!-- Unsupported Format Warning Banner -->
+    <div id="unsupported-format-box" class="hidden mt-3 p-3 rounded-[10px] bg-[#ff3b30]/10 border border-[#ff3b30]/30 text-[#ff453a] text-[12px] flex items-center gap-2">
+      <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+      </svg>
+      <span id="unsupported-format-text">Currently only Windows XP (.exe, .zip), MS-DOS (.zip, .exe, .com), and Java (.jar) are supported.</span>
     </div>
 
     <!-- Detected Game Details -->
@@ -57,21 +64,19 @@
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
           <div class="w-8 h-8 rounded-[7px] bg-[#212121] flex items-center justify-center text-[#0075ff] font-bold text-[11px] uppercase shrink-0" id="detected-badge">
-            ROM
+            DOS
           </div>
           <div class="min-w-0 flex-1">
-            <h4 class="text-[13px] sm:text-[14px] font-semibold text-[#ffffff] truncate" id="detected-filename">game.bin</h4>
+            <h4 class="text-[13px] sm:text-[14px] font-semibold text-[#ffffff] truncate" id="detected-filename">game.zip</h4>
             <span class="text-[11px] sm:text-[12px] text-[#999999]" id="detected-filesize">0 MB</span>
           </div>
         </div>
 
         <!-- System Override Select -->
         <select id="system-override" class="bg-[#212121] text-[12px] text-[#ffffff] border border-white/10 rounded-[7px] px-3 py-1.5 focus:outline-none focus:border-[#0075ff] w-full sm:w-auto shrink-0">
-          <option value="ps1">PS1 (PlayStation 1)</option>
-          <option value="dos">MS-DOS</option>
-          <option value="java">Java (J2ME)</option>
-          <option value="win95">Windows 95</option>
-          <option value="winxp">Windows XP</option>
+          <option value="winxp">Windows XP (Win32 BoxedWine: .exe, .zip)</option>
+          <option value="dos">MS-DOS (.zip, .exe, .com)</option>
+          <option value="java">Java J2ME (.jar)</option>
         </select>
       </div>
 

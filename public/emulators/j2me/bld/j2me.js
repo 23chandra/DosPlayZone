@@ -9947,9 +9947,11 @@ var J2ME;
     }
     J2ME.asyncImpl = asyncImpl;
     Native["java/lang/Thread.sleep.(J)V"] = function (addr, delayL, delayH) {
-        //console.log('Thread.sleep',delayL,delayH,J2ME.longToNumber(delayL, delayH))
+        var rawDelay = J2ME.longToNumber(delayL, delayH);
+        var speedMultiplier = (window.parent && window.parent.__emulatorSpeed) || window.__emulatorSpeed || 1.0;
+        var adjustedDelay = speedMultiplier > 0 ? (rawDelay / speedMultiplier) : rawDelay;
         asyncImpl(9 /* Void */, new Promise(function (resolve, reject) {
-            window.setTimeout(resolve, J2ME.longToNumber(delayL, delayH));
+            window.setTimeout(resolve, Math.max(0, adjustedDelay));
         }));
     };
     Native["java/lang/Thread.isAlive.()Z"] = function (addr) {

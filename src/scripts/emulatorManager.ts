@@ -19,6 +19,13 @@ class EmulatorManager {
   private isSidebarCollapsed: boolean = false;
   private masterVolume: number = 1.0;
   private activeLaunchOptions: LaunchOptions | null = null;
+  public currentSpeedMultiplier: number = 1.0;
+  public currentDosCycles: number | 'auto' = 'auto';
+  private winxpMessageListener: ((e: MessageEvent) => void) | null = null;
+  private isWinXpRightClickMode: boolean = false;
+  private isWinXpTouchGamepadVisible: boolean = false;
+  private isWinXpKeyboardVisible: boolean = false;
+  private isWinXpDockCollapsed: boolean = false;
 
   // Unified Library Filter & Discovery State
   private libState = {
@@ -27,8 +34,10 @@ class EmulatorManager {
     era: 'all',
     tag: 'all',
     search: '',
-    sort: 'featured'
+    sort: 'featured',
+    page: 1
   };
+  private readonly pageSize: number = 22;
 
   constructor() {
     this.bindEvents();
@@ -201,6 +210,7 @@ class EmulatorManager {
       if (librarySearchInput) librarySearchInput.value = '';
       if (sidebarSearchInput) sidebarSearchInput.value = '';
       this.libState.search = '';
+      this.libState.page = 1;
       this.updateLibraryDisplay();
     };
 
@@ -209,16 +219,19 @@ class EmulatorManager {
 
     searchInput?.addEventListener('input', (e) => {
       this.libState.search = (e.target as HTMLInputElement).value;
+      this.libState.page = 1;
       this.updateLibraryDisplay();
     });
 
     sidebarSearchInput?.addEventListener('input', (e) => {
       this.libState.search = (e.target as HTMLInputElement).value;
+      this.libState.page = 1;
       this.updateLibraryDisplay();
     });
 
     librarySearchInput?.addEventListener('input', (e) => {
       this.libState.search = (e.target as HTMLInputElement).value;
+      this.libState.page = 1;
       this.updateLibraryDisplay();
     });
 
@@ -292,21 +305,73 @@ class EmulatorManager {
     });
   }
 
-  private processUserFile(file: File) {
+  private async detectExeSystem(file: File): Promise<'winxp' | 'dos'> {
+    try {
+      const ext = file.name.split('.').pop()?.toLowerCase() || '';
+      if (ext === 'exe') {
+        const slice = await file.slice(0, 4096).arrayBuffer();
+        const bytes = new Uint8Array(slice);
+        if (bytes[0] === 0x4D && bytes[1] === 0x5A) { // MZ header
+          const view = new DataView(slice);
+          const peOffset = view.getUint32(0x3C, true);
+          if (peOffset + 6 <= slice.byteLength) {
+            const sig = String.fromCharCode(bytes[peOffset], bytes[peOffset + 1], bytes[peOffset + 2], bytes[peOffset + 3]);
+            if (sig === 'PE\0\0') {
+              const machine = view.getUint16(peOffset + 4, true);
+              if (machine === 0x8664 || machine === 0xAA64) {
+                this.showToast('Note: 64-bit Windows binary detected. BoxedWine emulates 32-bit (x86) Win32.');
+              }
+              return 'winxp';
+            }
+          }
+        }
+        return 'dos';
+      } else if (ext === 'zip') {
+        const zip = await JSZip.loadAsync(await file.arrayBuffer());
+        const exeFiles = Object.keys(zip.files).filter(
+          (f) => f.toLowerCase().endsWith('.exe') && !f.includes('__MACOSX') && !zip.files[f].dir
+        );
+        if (exeFiles.length > 0) {
+          const exeBuf = await zip.files[exeFiles[0]].async('uint8array');
+          if (exeBuf[0] === 0x4D && exeBuf[1] === 0x5A) {
+            const view = new DataView(exeBuf.buffer, exeBuf.byteOffset, exeBuf.byteLength);
+            const peOffset = view.getUint32(0x3C, true);
+            if (peOffset + 6 <= exeBuf.byteLength) {
+              const sig = String.fromCharCode(exeBuf[peOffset], exeBuf[peOffset + 1], exeBuf[peOffset + 2], exeBuf[peOffset + 3]);
+              if (sig === 'PE\0\0') {
+                const machine = view.getUint16(peOffset + 4, true);
+                if (machine === 0x8664 || machine === 0xAA64) {
+                  this.showToast('Note: 64-bit Windows binary detected. BoxedWine emulates 32-bit (x86) Win32.');
+                }
+                return 'winxp';
+              }
+            }
+          }
+        }
+      }
+    } catch (e) {
+      console.warn('[DosPlayZone] System detection heuristic failed:', e);
+    }
+    return 'winxp';
+  }
+
+  private async processUserFile(file: File) {
     const ext = file.name.split('.').pop()?.toLowerCase() || '';
     
-    let detectedSystem: 'ps1' | 'dos' | 'java' | 'win95' | 'winxp' = 'dos';
+    let detectedSystem: 'ps1' | 'dos' | 'java' | 'win95' | 'winxp' = 'winxp';
     if (['bin', 'cue', 'iso', 'chd', 'pbp'].includes(ext)) {
       detectedSystem = 'ps1';
-    } else if (['zip', 'exe', 'com', 'bat', 'wad', 'jsdos'].includes(ext)) {
+    } else if (['com', 'bat', 'wad', 'jsdos'].includes(ext)) {
       detectedSystem = 'dos';
     } else if (['jar', 'jad'].includes(ext)) {
       detectedSystem = 'java';
     } else if (['img', 'vhd'].includes(ext)) {
       detectedSystem = 'win95';
+    } else if (ext === 'exe' || ext === 'zip') {
+      detectedSystem = await this.detectExeSystem(file);
     }
 
-    this.showToast(`Loaded ${file.name} for ${detectedSystem.toUpperCase()}`);
+    this.showToast(`Loaded ${file.name} for ${detectedSystem === 'winxp' ? 'Windows XP' : detectedSystem.toUpperCase()}`);
     this.launchGame({
       title: file.name,
       system: detectedSystem,
@@ -337,6 +402,14 @@ class EmulatorManager {
 
     this.activeSystem = options.system;
 
+    if (options.system === 'winxp') {
+      try {
+        if (!document.fullscreenElement) {
+          playerModal.requestFullscreen().catch(() => {});
+        }
+      } catch (e) {}
+    }
+
     if (options.system === 'java') {
       standardScreen?.classList.add('hidden');
       nokiaScreen?.classList.remove('hidden');
@@ -354,7 +427,9 @@ class EmulatorManager {
         await this.startPs1Game(options);
       } else if (options.system === 'java') {
         await this.startJavaGame(options);
-      } else if (options.system === 'win95' || options.system === 'winxp') {
+      } else if (options.system === 'winxp') {
+        await this.startWinXpGame(options);
+      } else if (options.system === 'win95') {
         await this.startV86Machine(options);
       }
       this.showToast(`Active: ${options.title} (60 FPS)`);
@@ -413,8 +488,15 @@ class EmulatorManager {
     const dosKeyboardBtn = document.getElementById('dos-toggle-keyboard-btn');
     dosKeyboardBtn?.classList.remove('hidden');
 
+    const speedGroup = document.getElementById('speed-control-group');
+    if (speedGroup) speedGroup.classList.remove('hidden');
+
     if (playerFps) playerFps.textContent = '60 FPS';
     if (playerRes) playerRes.textContent = '640x480 (VGA 4:3)';
+
+    this.currentSpeedMultiplier = 1.0;
+    this.currentDosCycles = 'auto';
+    this.updateSpeedUI();
 
     // Show Loader & Progress HUD
     if (loader) loader.classList.remove('hidden');
@@ -448,33 +530,151 @@ class EmulatorManager {
         options.title.toLowerCase().includes(g.id.toLowerCase())
       );
 
+      // Helper function to ensure DOSBox configuration is injected into the ZIP archive
+      const ensureDosConfig = async (zipBlob: Blob): Promise<Blob> => {
+        try {
+          updateProgress(90, 100, `Configuring MS-DOS environment for ${options.title}...`);
+          const zip = await JSZip.loadAsync(zipBlob);
+          if (!zip.file('.jsdos/dosbox.conf')) {
+            let detectedExe = options.executable || gameEntry?.executable || '';
+
+            if (!detectedExe) {
+              const allFiles: string[] = [];
+              zip.forEach((relativePath, file) => {
+                if (!file.dir && !relativePath.startsWith('__MACOSX/')) {
+                  const lower = relativePath.toLowerCase();
+                  if (lower.endsWith('.exe') || lower.endsWith('.com') || lower.endsWith('.bat')) {
+                    allFiles.push(relativePath);
+                  }
+                }
+              });
+
+              if (allFiles.length > 0) {
+                const archiveBase = (options.title || '').replace(/\.[^/.]+$/, '').toLowerCase();
+                const nonSetup = allFiles.filter(f => {
+                  const name = f.split('/').pop()?.toLowerCase() || '';
+                  return !name.startsWith('setup') &&
+                         !name.startsWith('install') &&
+                         !name.startsWith('config') &&
+                         !name.startsWith('sound') &&
+                         !name.startsWith('setsound') &&
+                         !name.startsWith('unwise') &&
+                         !name.startsWith('readme');
+                });
+
+                const candidates = nonSetup.length > 0 ? nonSetup : allFiles;
+
+                const matchByTitle = candidates.find(f => {
+                  const name = f.split('/').pop()?.split('.')[0]?.toLowerCase() || '';
+                  return archiveBase && (name === archiveBase || archiveBase.includes(name) || name.includes(archiveBase));
+                });
+
+                const launcherNames = ['play.bat', 'start.bat', 'run.bat', 'go.bat', 'game.bat', 'play.exe', 'start.exe', 'game.exe', 'main.exe', 'play.com', 'start.com'];
+                const matchLauncher = candidates.find(f => {
+                  const name = f.split('/').pop()?.toLowerCase() || '';
+                  return launcherNames.includes(name);
+                });
+
+                const firstExe = candidates.find(f => f.toLowerCase().endsWith('.exe'));
+                const firstCom = candidates.find(f => f.toLowerCase().endsWith('.com'));
+                const firstBat = candidates.find(f => f.toLowerCase().endsWith('.bat'));
+
+                detectedExe = matchByTitle || matchLauncher || firstExe || firstCom || firstBat || candidates[0];
+              } else {
+                detectedExe = 'GAME.EXE';
+              }
+            }
+
+            const normExe = detectedExe.replace(/\\/g, '/').trim();
+            const parts = normExe.split('/');
+            const exeFile = parts.pop() || 'GAME.EXE';
+            const cdLines = parts.filter((p: string) => p.length > 0).map((p: string) => `cd ${p}`).join('\n');
+            const autoexecScript = `@echo off\nmount c .\nc:\n${cdLines ? cdLines + '\n' : ''}${exeFile}\n`;
+
+            // Intelligent CPU cycles detection based on game profile
+            let targetCycles = 'auto 8000 85% 35000';
+            const lowerTitle = (options.title || '').toLowerCase();
+            const lowerExe = normExe.toLowerCase();
+
+            // Very old IBM PC-XT / early 286 games (1981-1988) that break or spin out at modern cycles
+            const classicXtGames = ['digger', 'alleycat', 'cat.exe', 'sopwith', 'round42', 'frogger', 'pacman', 'janitor', 'bushido', 'karateka', 'boulder'];
+            // Heavy 3D / SVGA / Protected Mode games (1993-1997)
+            const heavy3dGames = ['doom', 'duke3d', 'duke', 'blood', 'quake', 'descent', 'screamer', 'terminal', 'warcraft2', 'redneck', 'shadow'];
+
+            if (classicXtGames.some(k => lowerTitle.includes(k) || lowerExe.includes(k))) {
+              targetCycles = 'fixed 1500';
+            } else if (heavy3dGames.some(k => lowerTitle.includes(k) || lowerExe.includes(k))) {
+              targetCycles = 'auto 15000 90% 45000';
+            }
+
+            const dosboxConf = `
+[cpu]
+core=auto
+cputype=auto
+cycles=${targetCycles}
+cycleup=1000
+cycledown=1000
+[sblaster]
+sbtype=sb16
+sbbase=220
+irq=7
+dma=1
+hdma=5
+sbmixer=true
+oplmode=opl3
+oplfreq=44100
+[autoexec]
+${autoexecScript}
+`;
+            zip.file('.jsdos/dosbox.conf', dosboxConf);
+            zip.file('.jsdos/jsdos.json', JSON.stringify({ version: '8' }));
+            return await zip.generateAsync({ type: 'blob', compression: 'STORE' });
+          }
+        } catch (zipErr) {
+          console.warn('[DosPlayZone] JSZip auto-config warning:', zipErr);
+        }
+        return zipBlob;
+      };
+
       let blobUrl: string;
 
       if (options.fileOrUrl instanceof File || options.fileOrUrl instanceof Blob) {
         // User custom uploaded ROM
         const rawName = (options.fileOrUrl as File).name || 'GAME.ZIP';
-        const ext = rawName.split('.').pop()?.toLowerCase();
-        updateProgress(100, 100, `Mounting custom ${rawName}...`);
+        const ext = rawName.split('.').pop()?.toLowerCase() || '';
+        updateProgress(50, 100, `Mounting custom ${rawName}...`);
         
         if (ext === 'zip' || ext === 'jsdos') {
-          blobUrl = URL.createObjectURL(options.fileOrUrl);
+          updateProgress(80, 100, `Configuring MS-DOS environment for ${rawName}...`);
+          const configuredBlob = await ensureDosConfig(options.fileOrUrl as Blob);
+          blobUrl = URL.createObjectURL(configuredBlob);
         } else {
-          // Wrap single exe/com inside in-memory js-dos conf
+          // Single .exe, .com, or .bat file: package it into a proper jsdos bundle using JSZip
+          updateProgress(70, 100, `Creating MS-DOS container for ${rawName}...`);
           const buffer = await (options.fileOrUrl as Blob).arrayBuffer();
           const upperName = rawName.toUpperCase();
-          const dosOptions: any = {
-            pathPrefix: '/emulators/jsdos/emulators/',
-            kiosk: false,
-            thinSidebar: true,
-            theme: 'dark',
-            autoStart: true,
-            mobileControls: true,
-            renderAspect: '4/3',
-            imageRendering: 'pixelated',
-            volume: this.isMuted ? 0 : this.masterVolume,
-            dosboxConf: `
+          const zip = new JSZip();
+          zip.file(upperName, new Uint8Array(buffer));
+
+          // Intelligent CPU cycles detection for standalone upload
+          let targetCycles = 'auto 8000 85% 35000';
+          const lowerName = upperName.toLowerCase();
+          const classicXtGames = ['digger', 'alleycat', 'cat.exe', 'sopwith', 'round42', 'frogger', 'pacman', 'janitor', 'bushido', 'karateka', 'boulder'];
+          const heavy3dGames = ['doom', 'duke3d', 'duke', 'blood', 'quake', 'descent', 'screamer', 'terminal', 'warcraft2', 'redneck', 'shadow'];
+
+          if (classicXtGames.some(k => lowerName.includes(k))) {
+            targetCycles = 'fixed 1500';
+          } else if (heavy3dGames.some(k => lowerName.includes(k))) {
+            targetCycles = 'auto 15000 90% 45000';
+          }
+
+          zip.file('.jsdos/dosbox.conf', `
 [cpu]
-cycles=auto
+core=auto
+cputype=auto
+cycles=${targetCycles}
+cycleup=1000
+cycledown=1000
 [sblaster]
 sbtype=sb16
 sbbase=220
@@ -489,27 +689,10 @@ oplfreq=44100
 mount c .
 c:
 ${upperName}
-`,
-            initFs: [
-              {
-                path: upperName,
-                contents: new Uint8Array(buffer),
-              }
-            ]
-          };
-
-          await this.loadScript('/emulators/jsdos/js-dos.js');
-          if (typeof (window as any).Dos === 'function') {
-            const dos = (window as any).Dos(dosViewport, dosOptions);
-            this.currentRunner = dos;
-            setTimeout(() => {
-              loader?.classList.add('hidden');
-              progressBox?.classList.add('hidden');
-              this.showToast(`MS-DOS 6.22: ${options.title} Active`);
-            }, 800);
-            return;
-          }
-          throw new Error('Dos function not found on window object');
+`);
+          zip.file('.jsdos/jsdos.json', JSON.stringify({ version: '8' }));
+          const configuredZip = await zip.generateAsync({ type: 'blob', compression: 'STORE' });
+          blobUrl = URL.createObjectURL(configuredZip);
         }
       } else {
         // Standard game download from catalog (including Archive.org cloud links)
@@ -524,44 +707,6 @@ ${upperName}
           console.warn('[DosPlayZone] Cache storage unavailable:', e);
         }
 
-        // Helper function to ensure DOSBox configuration is injected into the ZIP archive
-        const ensureDosConfig = async (zipBlob: Blob): Promise<Blob> => {
-          try {
-            updateProgress(98, 100, `Configuring MS-DOS environment for ${options.title}...`);
-            const zip = await JSZip.loadAsync(zipBlob);
-            if (!zip.file('.jsdos/dosbox.conf')) {
-              const exe = options.executable || gameEntry?.executable || 'GAME.EXE';
-              const normExe = exe.replace(/\\/g, '/').trim();
-              const parts = normExe.split('/');
-              const exeFile = parts.pop() || 'GAME.EXE';
-              const cdLines = parts.filter((p: string) => p.length > 0).map((p: string) => `cd ${p}`).join('\n');
-              const autoexecScript = `@echo off\nmount c .\nc:\n${cdLines ? cdLines + '\n' : ''}${exeFile}\n`;
-
-              const dosboxConf = `
-[cpu]
-cycles=auto
-[sblaster]
-sbtype=sb16
-sbbase=220
-irq=7
-dma=1
-hdma=5
-sbmixer=true
-oplmode=opl3
-oplfreq=44100
-[autoexec]
-${autoexecScript}
-`;
-              zip.file('.jsdos/dosbox.conf', dosboxConf);
-              zip.file('.jsdos/jsdos.json', JSON.stringify({ version: '8' }));
-              return await zip.generateAsync({ type: 'blob', compression: 'STORE' });
-            }
-          } catch (zipErr) {
-            console.warn('[DosPlayZone] JSZip auto-config warning:', zipErr);
-          }
-          return zipBlob;
-        };
-
         const cachedResponse = cache ? await cache.match(targetRomUrl) : null;
         if (cachedResponse) {
           updateProgress(100, 100, `Retrieved ${options.title} from fast cache!`);
@@ -575,7 +720,6 @@ ${autoexecScript}
             if (!response.ok) throw new Error(`HTTP ${response.status}`);
           } catch (fetchErr) {
             console.warn('[DosPlayZone] Primary download failed, attempting fallback...', fetchErr);
-            // Fallback: If Archive.org CORS endpoint failed, try direct or fallback
             const altUrl = targetRomUrl.includes('/cors/') 
               ? targetRomUrl.replace('/cors/', '/download/')
               : targetRomUrl;
@@ -845,8 +989,13 @@ ${autoexecScript}
     mouseLockBtn?.classList.add('hidden');
     dosKeyboardBtn?.classList.add('hidden');
 
-    if (playerFps) playerFps.textContent = '60 FPS';
+    if (playerFps) playerFps.textContent = '30 FPS (Authentic)';
     if (playerRes) playerRes.textContent = '240x320 (Nokia MIDP 2.0)';
+
+    this.currentSpeedMultiplier = 1.0;
+    (window as any).__emulatorSpeed = 1.0;
+    (window as any).__j2meTargetFps = 30;
+    this.updateSpeedUI();
 
     if (loader) loader.classList.remove('hidden');
     if (loaderStatus) loaderStatus.textContent = `Booting J2ME CLDC 1.1 Core...`;
@@ -859,10 +1008,21 @@ ${autoexecScript}
 
     // 1. Resolve ROM URL
     let jarUrl = options.romUrl || '';
+    let launchJarUrl = '';
+    let createdBlobUrl: string | null = null;
 
     if (options.fileOrUrl instanceof File || options.fileOrUrl instanceof Blob) {
+      if (progressDetail) progressDetail.textContent = 'Loading uploaded JAR...';
+      try {
+        const buf = await (options.fileOrUrl as Blob).arrayBuffer();
+        (window as any).__uploadedJarData = buf;
+        (window as any).__uploadedJarName = (options.fileOrUrl as File).name || 'uploaded.jar';
+      } catch (e) {
+        console.warn('[DosPlayZone] Could not cache uploaded jar buffer:', e);
+      }
       jarUrl = URL.createObjectURL(options.fileOrUrl);
-      if (progressDetail) progressDetail.textContent = 'Mounting uploaded JAR...';
+      createdBlobUrl = jarUrl;
+      launchJarUrl = 'uploaded.jar';
     } else if (!jarUrl) {
       const gameEntry = (gamesCatalog as any[]).find((g: any) =>
         (options.gameId && g.id === options.gameId) ||
@@ -875,12 +1035,12 @@ ${autoexecScript}
     }
 
     if (!jarUrl) {
-      jarUrl = 'https://huggingface.co/datasets/M5-Dev/j2me-vault/resolve/main/Games/Bounce-v1.9.jar';
+      jarUrl = '/games/java/BounceTales-240.jar';
     }
 
-    // Prefetch JAR in browser with real download progress, mounting as same-origin Blob
-    let launchJarUrl = jarUrl;
-    let createdBlobUrl: string | null = null;
+    if (!launchJarUrl) {
+      launchJarUrl = jarUrl;
+    }
 
     if (jarUrl.startsWith('http://') || jarUrl.startsWith('https://')) {
       try {
@@ -940,6 +1100,8 @@ ${autoexecScript}
           URL.revokeObjectURL(createdBlobUrl);
           createdBlobUrl = null;
         }
+        (window as any).__uploadedJarData = null;
+        (window as any).__uploadedJarName = null;
       },
       exit: async () => {
         if (j2meFrame) j2meFrame.src = 'about:blank';
@@ -947,6 +1109,8 @@ ${autoexecScript}
           URL.revokeObjectURL(createdBlobUrl);
           createdBlobUrl = null;
         }
+        (window as any).__uploadedJarData = null;
+        (window as any).__uploadedJarName = null;
       }
     };
 
@@ -974,7 +1138,7 @@ ${autoexecScript}
         playerRes.textContent = `${canvasSize.replace('size-', '')} (Nokia J2ME)`;
       }
 
-      const iframeSrc = `/emulators/j2me/main.html?jars=${encodeURIComponent(launchJarUrl)}&gamepad=0&gamepadSize=gamepad-0&canvasSize=${canvasSize}`;
+      const iframeSrc = `/emulators/j2me/main.html?jars=${encodeURIComponent(launchJarUrl)}&gamepad=0&gamepadSize=gamepad-0&canvasSize=${canvasSize}&_t=${Date.now()}`;
       j2meFrame.src = iframeSrc;
 
       j2meFrame.onload = () => {
@@ -989,6 +1153,668 @@ ${autoexecScript}
     setTimeout(() => {
       loader?.classList.add('hidden');
     }, 4000);
+  }
+
+  private arrayBufferToBase64(buffer: ArrayBuffer): string {
+    let binary = '';
+    const bytes = new Uint8Array(buffer);
+    const len = bytes.byteLength;
+    const chunkSize = 0x8000;
+    for (let i = 0; i < len; i += chunkSize) {
+      const chunk = bytes.subarray(i, Math.min(i + chunkSize, len));
+      binary += String.fromCharCode.apply(null, chunk);
+    }
+    return btoa(binary);
+  }
+
+  private async startWinXpGame(options: LaunchOptions) {
+    const standardScreen = document.getElementById('standard-screen');
+    const emulatorCanvas = document.getElementById('emulator-canvas');
+    const dosViewport = document.getElementById('dos-viewport');
+    const winxpViewport = document.getElementById('winxp-viewport');
+    const winxpFrame = document.getElementById('winxp-frame') as HTMLIFrameElement | null;
+    const nokiaScreen = document.getElementById('nokia-mobile-screen');
+    const loader = document.getElementById('emulator-loader');
+    const loaderStatus = document.getElementById('loader-status');
+    const loaderSubstatus = document.getElementById('loader-substatus');
+    const progressBox = document.getElementById('loader-progress-box');
+    const progressBar = document.getElementById('loader-progress-bar');
+    const progressPct = document.getElementById('loader-progress-pct');
+    const progressBytes = document.getElementById('loader-progress-bytes');
+    const progressDetail = document.getElementById('loader-progress-detail');
+    const mouseLockBtn = document.getElementById('toggle-mouse-lock-btn');
+    const dosKeyboardBtn = document.getElementById('dos-toggle-keyboard-btn');
+    const speedGroup = document.getElementById('speed-control-group');
+    const playerFps = document.getElementById('player-fps');
+    const playerRes = document.getElementById('player-res');
+    const playerBadge = document.getElementById('player-system-badge');
+
+    if (!winxpViewport || !winxpFrame) return;
+
+    // Viewport layout setup
+    standardScreen?.classList.remove('hidden');
+    nokiaScreen?.classList.add('hidden');
+    emulatorCanvas?.classList.add('hidden');
+    dosViewport?.classList.add('hidden');
+    mouseLockBtn?.classList.add('hidden');
+    dosKeyboardBtn?.classList.add('hidden');
+    if (speedGroup) speedGroup.classList.add('hidden');
+
+    const focusOverlay = document.getElementById('dos-focus-overlay');
+    focusOverlay?.classList.add('hidden');
+
+    winxpViewport.classList.remove('hidden');
+
+    // Direct Fullscreen Cinema Mode: edge-to-edge display with zero margin constraints
+    const viewportContainer = document.getElementById('viewport-container');
+    const playerModal = document.getElementById('player-modal');
+    standardScreen?.classList.add('winxp-cinema-screen');
+    viewportContainer?.classList.add('winxp-cinema-viewport');
+
+    // Attempt direct native fullscreen on user gesture
+    if (!document.fullscreenElement && playerModal) {
+      playerModal.requestFullscreen().catch(() => {});
+    }
+
+    if (playerFps) playerFps.textContent = '60 FPS';
+    if (playerRes) playerRes.textContent = '800x600 (Win32)';
+    if (playerBadge) playerBadge.textContent = 'WIN XP';
+
+    // Setup interactive On-Screen Windows XP Controls HUD, Gamepad & Virtual Keyboard
+    this.setupWinXpControls(options);
+
+    // 1. Locate game in catalog to find package & executable
+    const gameEntry = (gamesCatalog as any[]).find((g: any) =>
+      (options.gameId && g.id === options.gameId) ||
+      g.title.toLowerCase() === options.title.toLowerCase() ||
+      g.title.toLowerCase().includes(options.title.toLowerCase())
+    );
+
+    const isDesktop = options.gameId === 'winxp-desktop' || options.title.toLowerCase().includes('desktop');
+    const romUrl = isDesktop ? '' : (options.romUrl || gameEntry?.romUrl || '/games/winxp/skifree.zip');
+    const executable = isDesktop ? '' : (options.executable || gameEntry?.executable || 'ski32.exe');
+    const targetSize = gameEntry?.size || (isDesktop ? '48 MB' : '1.5 MB');
+
+    // 2. Show in-browser Download HUD & Progress Indicator
+    if (loader) loader.classList.remove('hidden');
+    if (loaderStatus) loaderStatus.textContent = `Downloading ${options.title}...`;
+    if (loaderSubstatus) loaderSubstatus.textContent = `Mounting Win32 BoxedWine Core & Game Binary (${targetSize})`;
+    if (progressBox) progressBox.classList.remove('hidden');
+    if (progressBar) progressBar.style.width = '35%';
+    if (progressPct) progressPct.textContent = '35%';
+    if (progressBytes) progressBytes.textContent = `0 MB / ${targetSize}`;
+    if (progressDetail) progressDetail.textContent = 'Booting BoxedWine x86 WASM emulator...';
+
+    // 3. Handle Uploaded Game vs Built-in Catalog Game
+    if (options.fileOrUrl && options.fileOrUrl instanceof File) {
+      const file = options.fileOrUrl;
+      const fileName = file.name;
+      const isZip = fileName.toLowerCase().endsWith('.zip');
+      const isExe = fileName.toLowerCase().endsWith('.exe');
+
+      let payloadBuffer: ArrayBuffer;
+      let targetExe = fileName;
+
+      if (isZip) {
+        const arrayBuf = await file.arrayBuffer();
+        payloadBuffer = arrayBuf;
+
+        // Try to inspect zip to locate primary executable inside
+        try {
+          const unzipped = await JSZip.loadAsync(arrayBuf);
+          const exeFiles = Object.keys(unzipped.files).filter(
+            (f) => f.toLowerCase().endsWith('.exe') && !f.includes('__MACOSX') && !unzipped.files[f].dir
+          );
+          if (exeFiles.length > 0) {
+            targetExe = exeFiles[0].replace(/\//g, '\\');
+          }
+        } catch (e) {
+          console.warn('[DosPlayZone] Zip inspection warning:', e);
+        }
+      } else if (isExe) {
+        // Wrap raw .exe in a zip package for BoxedWine filesystem mounting
+        const zip = new JSZip();
+        zip.file(fileName, await file.arrayBuffer());
+        payloadBuffer = await zip.generateAsync({ type: 'arraybuffer' });
+        targetExe = fileName.replace(/\//g, '\\');
+      } else {
+        payloadBuffer = await file.arrayBuffer();
+        targetExe = fileName.replace(/\//g, '\\');
+      }
+
+      if (this.winxpMessageListener) {
+        window.removeEventListener('message', this.winxpMessageListener);
+      }
+
+      let acknowledged = false;
+      let intervalId: any = null;
+
+      const sendPayload = () => {
+        if (acknowledged) {
+          if (intervalId) clearInterval(intervalId);
+          return;
+        }
+        try {
+          winxpFrame.contentWindow?.postMessage({
+            type: 'LAUNCH_GAME',
+            buffer: payloadBuffer,
+            program: targetExe,
+            title: options.title
+          }, '*');
+        } catch (e) {
+          console.error('[DosPlayZone] Failed to send game buffer:', e);
+        }
+      };
+
+      this.winxpMessageListener = (ev: MessageEvent) => {
+        if (!ev.data) return;
+        if (ev.data.type === 'BOXEDWINE_READY_FOR_GAME') {
+          sendPayload();
+        } else if (ev.data.type === 'BOXEDWINE_GAME_ACCEPTED') {
+          acknowledged = true;
+          if (intervalId) clearInterval(intervalId);
+          loader?.classList.add('hidden');
+          progressBox?.classList.add('hidden');
+        } else if (ev.data.type === 'BOXEDWINE_READY') {
+          acknowledged = true;
+          if (intervalId) clearInterval(intervalId);
+          loader?.classList.add('hidden');
+          progressBox?.classList.add('hidden');
+          this.showToast(`Windows XP: ${options.title} Active in BoxedWine!`);
+        }
+      };
+      window.addEventListener('message', this.winxpMessageListener);
+
+      winxpFrame.src = '/emulators/boxedwine/index.html';
+      winxpFrame.onload = () => {
+        sendPayload();
+        intervalId = setInterval(() => {
+          if (acknowledged) {
+            clearInterval(intervalId);
+          } else {
+            sendPayload();
+          }
+        }, 300);
+        setTimeout(() => {
+          if (intervalId) clearInterval(intervalId);
+        }, 8000);
+      };
+    } else {
+      if (this.winxpMessageListener) {
+        window.removeEventListener('message', this.winxpMessageListener);
+      }
+      this.winxpMessageListener = (ev: MessageEvent) => {
+        if (!ev.data) return;
+        if (ev.data.type === 'BOXEDWINE_READY') {
+          loader?.classList.add('hidden');
+          progressBox?.classList.add('hidden');
+          this.showToast(`Windows XP: ${options.title} Active in BoxedWine!`);
+        }
+      };
+      window.addEventListener('message', this.winxpMessageListener);
+
+      // Built-in catalog game: load via direct query params
+      const iframeUrl = isDesktop
+        ? `/emulators/boxedwine/index.html?title=${encodeURIComponent(options.title)}`
+        : `/emulators/boxedwine/index.html?app=${encodeURIComponent(romUrl)}&p=${encodeURIComponent(executable)}&title=${encodeURIComponent(options.title)}`;
+      winxpFrame.src = iframeUrl;
+      winxpFrame.onload = () => {
+        setTimeout(() => {
+          loader?.classList.add('hidden');
+          progressBox?.classList.add('hidden');
+        }, 500);
+      };
+    }
+
+    // Fail-safe auto hide loader
+    setTimeout(() => {
+      loader?.classList.add('hidden');
+      progressBox?.classList.add('hidden');
+    }, 4000);
+  }
+
+  private sendWinXpKey(eventType: 'keydown' | 'keyup', key: string, code?: string, keyCode?: number) {
+    const winxpFrame = document.getElementById('winxp-frame') as HTMLIFrameElement | null;
+    if (!winxpFrame?.contentWindow) return;
+    try {
+      winxpFrame.contentWindow.postMessage({
+        type: 'SIMULATE_KEY',
+        eventType,
+        key,
+        code: code || key,
+        keyCode: keyCode || (key.length === 1 ? key.toUpperCase().charCodeAt(0) : 0)
+      }, '*');
+    } catch (e) {
+      console.warn('[DosPlayZone] Failed to send key to WinXP frame:', e);
+    }
+  }
+
+  private sendWinXpKeyTap(key: string, code?: string, keyCode?: number, holdMs = 80) {
+    this.sendWinXpKey('keydown', key, code, keyCode);
+    setTimeout(() => {
+      this.sendWinXpKey('keyup', key, code, keyCode);
+    }, holdMs);
+  }
+
+  private sendWinXpClick(button: number, doubleClick = false) {
+    const winxpFrame = document.getElementById('winxp-frame') as HTMLIFrameElement | null;
+    if (!winxpFrame?.contentWindow) return;
+    try {
+      winxpFrame.contentWindow.postMessage({
+        type: 'SIMULATE_CLICK',
+        button,
+        doubleClick
+      }, '*');
+    } catch (e) {
+      console.warn('[DosPlayZone] Failed to send click to WinXP frame:', e);
+    }
+  }
+
+  private setWinXpRightClickMode(enabled: boolean) {
+    this.isWinXpRightClickMode = enabled;
+    const winxpFrame = document.getElementById('winxp-frame') as HTMLIFrameElement | null;
+    if (winxpFrame?.contentWindow) {
+      try {
+        winxpFrame.contentWindow.postMessage({
+          type: 'SET_RIGHT_CLICK_MODE',
+          enabled: this.isWinXpRightClickMode
+        }, '*');
+      } catch (e) {}
+    }
+
+    const flagIndicator = document.getElementById('winxp-flag-indicator');
+    const headerFlagBtn = document.getElementById('winxp-toggle-flag-btn');
+    const headerFlagText = document.getElementById('winxp-header-flag-text');
+    const dockFlagBtn = document.getElementById('dock-flag-btn');
+    const dockCardFlagBtn = document.getElementById('dock-card-flag-btn');
+    const dockDesktopFlagBtn = document.getElementById('dock-desktop-flag-btn');
+
+    if (this.isWinXpRightClickMode) {
+      flagIndicator?.classList.remove('hidden');
+      headerFlagBtn?.classList.add('bg-amber-500/25', 'text-amber-400', 'border-amber-500');
+      if (headerFlagText) headerFlagText.textContent = 'Flag: ON';
+      dockFlagBtn?.classList.add('bg-amber-500/25', 'text-amber-400', 'border-amber-500');
+      dockCardFlagBtn?.classList.add('bg-amber-500/25', 'text-amber-400', 'border-amber-500');
+      dockDesktopFlagBtn?.classList.add('bg-amber-500/25', 'text-amber-400', 'border-amber-500');
+      this.showToast('🚩 Flag / Right-Click Mode: ON (Tap tiles to flag)');
+    } else {
+      flagIndicator?.classList.add('hidden');
+      headerFlagBtn?.classList.remove('bg-amber-500/25', 'text-amber-400', 'border-amber-500');
+      if (headerFlagText) headerFlagText.textContent = 'Flag Mode';
+      dockFlagBtn?.classList.remove('bg-amber-500/25', 'text-amber-400', 'border-amber-500');
+      dockCardFlagBtn?.classList.remove('bg-amber-500/25', 'text-amber-400', 'border-amber-500');
+      dockDesktopFlagBtn?.classList.remove('bg-amber-500/25', 'text-amber-400', 'border-amber-500');
+      this.showToast('⛏️ Dig Mode: ON (Tap tiles to uncover)');
+    }
+  }
+
+  private toggleWinXpRightClickMode() {
+    this.setWinXpRightClickMode(!this.isWinXpRightClickMode);
+  }
+
+  private setupWinXpControls(options: LaunchOptions) {
+    const isPinball = options.gameId === 'pinball-xp' || options.title.toLowerCase().includes('pinball');
+    const isSkiFree = options.gameId === 'skifree-xp' || options.title.toLowerCase().includes('ski');
+    const isMinesweeper = options.gameId === 'minesweeper-xp' || options.title.toLowerCase().includes('mine');
+    const isCards = ['solitaire', 'freecell', 'spider', 'hearts'].some((s) => options.gameId?.includes(s) || options.title.toLowerCase().includes(s));
+    const isDesktop = options.gameId === 'winxp-desktop' || options.title.toLowerCase().includes('desktop');
+
+    // Unhide WinXP specific controls in Header
+    const winxpHeaderTouchBtn = document.getElementById('winxp-toggle-touch-btn');
+    const winxpHeaderKbBtn = document.getElementById('winxp-toggle-keyboard-btn');
+    const winxpHeaderFlagBtn = document.getElementById('winxp-toggle-flag-btn');
+    const winxpFloatingFullBtn = document.getElementById('winxp-floating-fullscreen-btn');
+    const winxpControlsDock = document.getElementById('winxp-controls-dock');
+    const winxpDockCard = document.getElementById('winxp-dock-card');
+    const winxpDockExpandBtn = document.getElementById('winxp-dock-expand-btn');
+    const winxpGameActions = document.getElementById('winxp-game-actions');
+
+    winxpHeaderTouchBtn?.classList.remove('hidden');
+    winxpHeaderKbBtn?.classList.remove('hidden');
+    winxpFloatingFullBtn?.classList.remove('hidden');
+    winxpControlsDock?.classList.remove('hidden');
+
+    if (isMinesweeper || isCards || isDesktop) {
+      winxpHeaderFlagBtn?.classList.remove('hidden');
+    } else {
+      winxpHeaderFlagBtn?.classList.add('hidden');
+    }
+
+    // Reset states
+    this.isWinXpRightClickMode = false;
+    this.setWinXpRightClickMode(false);
+    this.isWinXpTouchGamepadVisible = false;
+    this.isWinXpKeyboardVisible = false;
+    this.isWinXpDockCollapsed = false;
+
+    winxpDockCard?.classList.remove('hidden');
+    winxpDockExpandBtn?.classList.add('hidden');
+
+    // Build game-specific action buttons inside the dock
+    if (winxpGameActions) {
+      winxpGameActions.innerHTML = '';
+
+      if (isPinball) {
+        winxpGameActions.innerHTML = `
+          <button class="winxp-dock-btn winxp-action-key" data-key="z" data-code="KeyZ" data-keycode="90" title="Left Flipper (Shortcut: Z or Left Shift)">
+            <span>◀ Flipper L</span>
+          </button>
+          <button class="winxp-dock-btn winxp-dock-btn-accent winxp-action-key" data-key=" " data-code="Space" data-keycode="32" title="Hold & release to launch plunger (Shortcut: Space)">
+            <span>🚀 Plunger (Space)</span>
+          </button>
+          <button class="winxp-dock-btn winxp-action-key" data-key="/" data-code="Slash" data-keycode="191" title="Right Flipper (Shortcut: / or Right Shift)">
+            <span>Flipper R ▶</span>
+          </button>
+          <button class="winxp-dock-btn winxp-action-tap" data-key="x" data-code="KeyX" data-keycode="88" title="Table Nudge/Tilt (Shortcut: X or .)">
+            <span>⚡ Tilt</span>
+          </button>
+          <button class="winxp-dock-btn winxp-action-tap" data-key="F2" data-code="F2" data-keycode="113" title="New Game (Shortcut: F2)">
+            <span>🔄 New (F2)</span>
+          </button>
+        `;
+      } else if (isSkiFree) {
+        winxpGameActions.innerHTML = `
+          <button class="winxp-dock-btn winxp-action-key" data-key="ArrowLeft" data-code="ArrowLeft" data-keycode="37" title="Steer Left">
+            <span>◀ Left</span>
+          </button>
+          <button class="winxp-dock-btn winxp-action-key" data-key="ArrowDown" data-code="ArrowDown" data-keycode="40" title="Speed Down">
+            <span>▼ Down</span>
+          </button>
+          <button class="winxp-dock-btn winxp-action-key" data-key="ArrowRight" data-code="ArrowRight" data-keycode="39" title="Steer Right">
+            <span>▶ Right</span>
+          </button>
+          <button class="winxp-dock-btn winxp-dock-btn-accent winxp-action-tap" data-key=" " data-code="Space" data-keycode="32" title="Jump Obstacles">
+            <span>⏫ Jump</span>
+          </button>
+          <button class="winxp-dock-btn winxp-action-key" data-key="f" data-code="KeyF" data-keycode="70" title="Fast Turbo (Escape Monster)">
+            <span>⚡ Fast</span>
+          </button>
+          <button class="winxp-dock-btn winxp-action-tap" data-key="F2" data-code="F2" data-keycode="113" title="Restart Run">
+            <span>🔄 F2</span>
+          </button>
+        `;
+      } else if (isMinesweeper) {
+        winxpGameActions.innerHTML = `
+          <button id="dock-dig-btn" class="winxp-dock-btn winxp-dock-btn-accent" title="Dig Mode (Left Click: Uncover Tile)">
+            <span>⛏️ Dig Mode</span>
+          </button>
+          <button id="dock-flag-btn" class="winxp-dock-btn" title="Flag Mode (Right Click: Plant/Remove Mine Flag)">
+            <span>🚩 Flag Mode</span>
+          </button>
+          <button class="winxp-dock-btn winxp-action-tap" data-key="F2" data-code="F2" data-keycode="113" title="New Game (Smiley Reset)">
+            <span>😊 New (F2)</span>
+          </button>
+          <button class="winxp-dock-btn winxp-action-tap" data-key=" " data-code="Space" data-keycode="32" title="Chord / Uncover safe neighbors">
+            <span>🔍 Chord</span>
+          </button>
+        `;
+
+        document.getElementById('dock-dig-btn')?.addEventListener('click', () => {
+          this.setWinXpRightClickMode(false);
+          document.getElementById('dock-dig-btn')?.classList.add('winxp-dock-btn-accent');
+          document.getElementById('dock-flag-btn')?.classList.remove('winxp-dock-btn-accent', 'bg-amber-500/25', 'text-amber-400', 'border-amber-500');
+        });
+
+        document.getElementById('dock-flag-btn')?.addEventListener('click', () => {
+          this.setWinXpRightClickMode(true);
+          document.getElementById('dock-dig-btn')?.classList.remove('winxp-dock-btn-accent');
+          document.getElementById('dock-flag-btn')?.classList.add('bg-amber-500/25', 'text-amber-400', 'border-amber-500');
+        });
+      } else if (isCards) {
+        winxpGameActions.innerHTML = `
+          <button class="winxp-dock-btn winxp-click-btn" data-btn="0" title="Left Click / Drag Card">
+            <span>👆 Click</span>
+          </button>
+          <button class="winxp-dock-btn winxp-dock-btn-accent winxp-dblclick-btn" title="Double Click (Auto-Send to Foundation)">
+            <span>⚡ Double Click</span>
+          </button>
+          <button id="dock-card-flag-btn" class="winxp-dock-btn" title="Right Click / Peek Card">
+            <span>🚩 Right Click</span>
+          </button>
+          <button class="winxp-dock-btn winxp-action-undo" title="Undo Move (Ctrl+Z)">
+            <span>↩️ Undo</span>
+          </button>
+          <button class="winxp-dock-btn winxp-action-tap" data-key="F2" data-code="F2" data-keycode="113" title="Deal New Game">
+            <span>🔄 New (F2)</span>
+          </button>
+        `;
+
+        document.getElementById('dock-card-flag-btn')?.addEventListener('click', () => {
+          this.toggleWinXpRightClickMode();
+        });
+
+        winxpGameActions.querySelector('.winxp-action-undo')?.addEventListener('click', () => {
+          this.sendWinXpKey('keydown', 'Control', 'ControlLeft', 17);
+          this.sendWinXpKeyTap('z', 'KeyZ', 90);
+          setTimeout(() => this.sendWinXpKey('keyup', 'Control', 'ControlLeft', 17), 100);
+          this.showToast('Undo Move (Ctrl+Z)');
+        });
+      } else {
+        // Desktop / General
+        winxpGameActions.innerHTML = `
+          <button class="winxp-dock-btn winxp-click-btn" data-btn="0" title="Left Click">
+            <span>👆 Left Click</span>
+          </button>
+          <button id="dock-desktop-flag-btn" class="winxp-dock-btn" title="Right Click Toggle">
+            <span>🖱️ Right Click</span>
+          </button>
+          <button class="winxp-dock-btn winxp-dblclick-btn" title="Double Click to open files">
+            <span>⚡ Double Click</span>
+          </button>
+          <button class="winxp-dock-btn winxp-start-menu-btn" title="Open Start Menu (Ctrl+Esc)">
+            <span>⊞ Start</span>
+          </button>
+          <button class="winxp-dock-btn winxp-action-tap" data-key="Escape" data-code="Escape" data-keycode="27" title="Esc / Cancel">
+            <span>Esc</span>
+          </button>
+          <button class="winxp-dock-btn winxp-action-tap" data-key="Enter" data-code="Enter" data-keycode="13" title="Enter / Confirm">
+            <span>↵ Enter</span>
+          </button>
+        `;
+
+        document.getElementById('dock-desktop-flag-btn')?.addEventListener('click', () => {
+          this.toggleWinXpRightClickMode();
+        });
+
+        winxpGameActions.querySelector('.winxp-start-menu-btn')?.addEventListener('click', () => {
+          this.sendWinXpKey('keydown', 'Control', 'ControlLeft', 17);
+          this.sendWinXpKeyTap('Escape', 'Escape', 27);
+          setTimeout(() => this.sendWinXpKey('keyup', 'Control', 'ControlLeft', 17), 100);
+          this.showToast('Start Menu (Ctrl+Esc)');
+        });
+      }
+
+      // Attach button events for simulated keys and clicks
+      this.bindWinXpActionButtons(winxpGameActions);
+    }
+
+    // Render Virtual Keyboard keys
+    this.renderWinXpKeyboard();
+  }
+
+  private bindWinXpActionButtons(container: HTMLElement) {
+    // Key press & release (holding)
+    container.querySelectorAll('.winxp-action-key').forEach((btn) => {
+      const key = btn.getAttribute('data-key') || '';
+      const code = btn.getAttribute('data-code') || key;
+      const keyCode = parseInt(btn.getAttribute('data-keycode') || '0', 10);
+
+      const onPress = (e: Event) => {
+        e.preventDefault();
+        btn.classList.add('is-pressed');
+        this.sendWinXpKey('keydown', key, code, keyCode);
+      };
+      const onRelease = (e: Event) => {
+        e.preventDefault();
+        btn.classList.remove('is-pressed');
+        this.sendWinXpKey('keyup', key, code, keyCode);
+      };
+
+      btn.addEventListener('mousedown', onPress);
+      btn.addEventListener('mouseup', onRelease);
+      btn.addEventListener('mouseleave', onRelease);
+      btn.addEventListener('touchstart', onPress, { passive: false });
+      btn.addEventListener('touchend', onRelease, { passive: false });
+      btn.addEventListener('touchcancel', onRelease, { passive: false });
+    });
+
+    // Single key tap
+    container.querySelectorAll('.winxp-action-tap').forEach((btn) => {
+      const key = btn.getAttribute('data-key') || '';
+      const code = btn.getAttribute('data-code') || key;
+      const keyCode = parseInt(btn.getAttribute('data-keycode') || '0', 10);
+
+      const onTap = (e: Event) => {
+        e.preventDefault();
+        btn.classList.add('is-pressed');
+        this.sendWinXpKeyTap(key, code, keyCode, 90);
+        setTimeout(() => btn.classList.remove('is-pressed'), 120);
+      };
+
+      btn.addEventListener('click', onTap);
+      btn.addEventListener('touchstart', (e) => { e.preventDefault(); onTap(e); }, { passive: false });
+    });
+
+    // Simulated Click
+    container.querySelectorAll('.winxp-click-btn').forEach((btn) => {
+      const buttonNum = parseInt(btn.getAttribute('data-btn') || '0', 10);
+      btn.addEventListener('click', () => {
+        this.sendWinXpClick(buttonNum, false);
+      });
+    });
+
+    // Simulated Double Click
+    container.querySelectorAll('.winxp-dblclick-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.sendWinXpClick(0, true);
+        this.showToast('Double Click Executed');
+      });
+    });
+  }
+
+  private setupWinXpVirtualGamepad() {
+    const gamepad = document.getElementById('winxp-touch-gamepad');
+    if (!gamepad) return;
+
+    gamepad.querySelectorAll('.winxp-virtual-key').forEach((btn) => {
+      const key = btn.getAttribute('data-key') || '';
+      const code = btn.getAttribute('data-code') || key;
+      const keyCode = parseInt(btn.getAttribute('data-keycode') || '0', 10);
+
+      const onPress = (e: Event) => {
+        e.preventDefault();
+        btn.classList.add('brightness-125', 'scale-95');
+        this.sendWinXpKey('keydown', key, code, keyCode);
+      };
+      const onRelease = (e: Event) => {
+        e.preventDefault();
+        btn.classList.remove('brightness-125', 'scale-95');
+        this.sendWinXpKey('keyup', key, code, keyCode);
+      };
+
+      btn.addEventListener('mousedown', onPress);
+      btn.addEventListener('mouseup', onRelease);
+      btn.addEventListener('mouseleave', onRelease);
+      btn.addEventListener('touchstart', onPress, { passive: false });
+      btn.addEventListener('touchend', onRelease, { passive: false });
+      btn.addEventListener('touchcancel', onRelease, { passive: false });
+    });
+  }
+
+  private renderWinXpKeyboard() {
+    const container = document.getElementById('winxp-keyboard-container');
+    if (!container || container.children.length > 0) return;
+
+    const rows = [
+      [
+        { k: 'Esc', c: 'Escape', code: 27, flex: '1.2' },
+        { k: '1', c: 'Digit1', code: 49 },
+        { k: '2', c: 'Digit2', code: 50 },
+        { k: '3', c: 'Digit3', code: 51 },
+        { k: '4', c: 'Digit4', code: 52 },
+        { k: '5', c: 'Digit5', code: 53 },
+        { k: '6', c: 'Digit6', code: 54 },
+        { k: '7', c: 'Digit7', code: 55 },
+        { k: '8', c: 'Digit8', code: 56 },
+        { k: '9', c: 'Digit9', code: 57 },
+        { k: '0', c: 'Digit0', code: 48 },
+        { k: '-', c: 'Minus', code: 189 },
+        { k: '=', c: 'Equal', code: 187 },
+        { k: '⌫', c: 'Backspace', code: 8, flex: '1.5' }
+      ],
+      [
+        { k: 'Tab', c: 'Tab', code: 9, flex: '1.3' },
+        { k: 'q', c: 'KeyQ', code: 81 },
+        { k: 'w', c: 'KeyW', code: 87 },
+        { k: 'e', c: 'KeyE', code: 69 },
+        { k: 'r', c: 'KeyR', code: 82 },
+        { k: 't', c: 'KeyT', code: 84 },
+        { k: 'y', c: 'KeyY', code: 89 },
+        { k: 'u', c: 'KeyU', code: 85 },
+        { k: 'i', c: 'KeyI', code: 73 },
+        { k: 'o', c: 'KeyO', code: 79 },
+        { k: 'p', c: 'KeyP', code: 80 },
+        { k: '[', c: 'BracketLeft', code: 219 },
+        { k: ']', c: 'BracketRight', code: 221 }
+      ],
+      [
+        { k: 'Caps', c: 'CapsLock', code: 20, flex: '1.4' },
+        { k: 'a', c: 'KeyA', code: 65 },
+        { k: 's', c: 'KeyS', code: 83 },
+        { k: 'd', c: 'KeyD', code: 68 },
+        { k: 'f', c: 'KeyF', code: 70 },
+        { k: 'g', c: 'KeyG', code: 71 },
+        { k: 'h', c: 'KeyH', code: 72 },
+        { k: 'j', c: 'KeyJ', code: 74 },
+        { k: 'k', c: 'KeyK', code: 75 },
+        { k: 'l', c: 'KeyL', code: 76 },
+        { k: ';', c: 'Semicolon', code: 186 },
+        { k: 'Enter', c: 'Enter', code: 13, flex: '1.6' }
+      ],
+      [
+        { k: 'Shift', c: 'ShiftLeft', code: 16, flex: '1.8' },
+        { k: 'z', c: 'KeyZ', code: 90 },
+        { k: 'x', c: 'KeyX', code: 88 },
+        { k: 'c', c: 'KeyC', code: 67 },
+        { k: 'v', c: 'KeyV', code: 86 },
+        { k: 'b', c: 'KeyB', code: 66 },
+        { k: 'n', c: 'KeyN', code: 78 },
+        { k: 'm', c: 'KeyM', code: 77 },
+        { k: ',', c: 'Comma', code: 188 },
+        { k: '.', c: 'Period', code: 190 },
+        { k: '/', c: 'Slash', code: 191 },
+        { k: 'F2', c: 'F2', code: 113, flex: '1.2' }
+      ],
+      [
+        { k: 'Ctrl', c: 'ControlLeft', code: 17, flex: '1.2' },
+        { k: '⊞ Win', c: 'MetaLeft', code: 91, flex: '1.2' },
+        { k: 'Alt', c: 'AltLeft', code: 18, flex: '1.2' },
+        { k: 'Spacebar', c: 'Space', code: 32, flex: '4' },
+        { k: '◀', c: 'ArrowLeft', code: 37, flex: '1' },
+        { k: '▲', c: 'ArrowUp', code: 38, flex: '1' },
+        { k: '▼', c: 'ArrowDown', code: 40, flex: '1' },
+        { k: '▶', c: 'ArrowRight', code: 39, flex: '1' }
+      ]
+    ];
+
+    rows.forEach((row) => {
+      const rowDiv = document.createElement('div');
+      rowDiv.className = 'flex items-center gap-1 w-full';
+      row.forEach((item) => {
+        const keyBtn = document.createElement('button');
+        keyBtn.className = 'winxp-kb-key';
+        keyBtn.style.flex = item.flex || '1';
+        keyBtn.textContent = item.k;
+        const keyChar = item.k === 'Spacebar' ? ' ' : (item.k === '⌫' ? 'Backspace' : (item.k === '⊞ Win' ? 'Meta' : item.k));
+
+        keyBtn.addEventListener('click', (e) => {
+          e.preventDefault();
+          this.sendWinXpKeyTap(keyChar, item.c, item.code, 80);
+        });
+        rowDiv.appendChild(keyBtn);
+      });
+      container.appendChild(rowDiv);
+    });
   }
 
   private async startV86Machine(options: LaunchOptions) {
@@ -1037,6 +1863,8 @@ ${autoexecScript}
     f6: 295,
     f7: 296,
     f10: 299,
+    f11: 300,
+    f12: 301,
   };
 
   // Direct access to active js-dos CommandInterface (hardware bypass)
@@ -1127,6 +1955,128 @@ ${autoexecScript}
     this.pressDosKey(key.toLowerCase(), false);
   }
 
+  public setSpeed(multiplier: number) {
+    this.currentSpeedMultiplier = multiplier;
+    (window as any).__emulatorSpeed = multiplier;
+
+    // 1. If Java (J2ME) iframe is active
+    const j2meFrame = document.getElementById('j2me-viewport') as HTMLIFrameElement;
+    if (j2meFrame && j2meFrame.contentWindow) {
+      try {
+        (j2meFrame.contentWindow as any).__emulatorSpeed = multiplier;
+      } catch (e) {}
+    }
+
+    // 2. If MS-DOS is active
+    if (this.activeSystem === 'dos') {
+      const speedPercent = Math.round(multiplier * 100);
+      const ci = this.getDosCi();
+      if (ci && typeof ci.sendBackendEvent === 'function') {
+        ci.sendBackendEvent({ type: 'wc-trigger-event', event: `speed:${speedPercent}` });
+      }
+      const store = typeof this.currentRunner?.getStore === 'function' ? this.currentRunner.getStore() : null;
+      try {
+        store?.dispatch?.({ type: 'dos/speed', payload: speedPercent });
+      } catch (e) {}
+    }
+
+    this.updateSpeedUI();
+    this.showToast(`Speed: ${multiplier}x`);
+  }
+
+  public setDosCycles(cycles: number | 'auto') {
+    this.currentDosCycles = cycles;
+    const ci = this.getDosCi();
+    const store = typeof this.currentRunner?.getStore === 'function' ? this.currentRunner.getStore() : null;
+
+    if (cycles === 'auto') {
+      if (ci && typeof ci.sendBackendEvent === 'function') {
+        ci.sendBackendEvent({ type: 'wc-trigger-event', event: 'cycles:auto' });
+      }
+      try {
+        store?.dispatch?.({ type: 'dos/cpuAuto', payload: true });
+        store?.dispatch?.({ type: 'dos/cycles', payload: 'auto' });
+      } catch (e) {}
+      this.updateSpeedUI();
+      this.showToast('MS-DOS: Balanced Auto Cycles');
+    } else {
+      if (ci && typeof ci.sendBackendEvent === 'function') {
+        ci.sendBackendEvent({ type: 'wc-trigger-event', event: `cycles:${cycles}` });
+      }
+      try {
+        store?.dispatch?.({ type: 'dos/cpuAuto', payload: false });
+        store?.dispatch?.({ type: 'dos/cycles', payload: String(cycles) });
+      } catch (e) {}
+      this.updateSpeedUI();
+      const label = cycles <= 1500 ? 'XT (4.77MHz)' : cycles <= 3500 ? '286 (12MHz)' : cycles <= 10000 ? '386 (33MHz)' : cycles <= 30000 ? '486 DX' : 'Pentium';
+      this.showToast(`MS-DOS: ${cycles.toLocaleString()} Cycles (${label})`);
+    }
+  }
+
+  public stepDosCycles(direction: 'up' | 'down') {
+    const ci = this.getDosCi();
+    const fKey = direction === 'up' ? 301 : 300; // F12 or F11
+    const ctrlKey = 341; // Left Ctrl
+
+    if (ci && typeof ci.sendKeyEvent === 'function') {
+      ci.sendKeyEvent(ctrlKey, true);
+      ci.sendKeyEvent(fKey, true);
+      setTimeout(() => {
+        ci.sendKeyEvent(fKey, false);
+        ci.sendKeyEvent(ctrlKey, false);
+      }, 50);
+    } else {
+      this.dispatchSyntheticKeyEvent('Control', 17, true);
+      this.dispatchSyntheticKeyEvent(direction === 'up' ? 'F12' : 'F11', direction === 'up' ? 123 : 122, true);
+      setTimeout(() => {
+        this.dispatchSyntheticKeyEvent(direction === 'up' ? 'F12' : 'F11', direction === 'up' ? 123 : 122, false);
+        this.dispatchSyntheticKeyEvent('Control', 17, false);
+      }, 50);
+    }
+  }
+
+  public stepSpeed(direction: 'up' | 'down') {
+    if (this.activeSystem === 'dos') {
+      const cycleSteps = [1000, 2000, 3000, 5000, 8000, 12000, 18000, 25000, 35000, 50000];
+      let current = typeof this.currentDosCycles === 'number' ? this.currentDosCycles : 8000;
+      let newCycle: number;
+      if (direction === 'up') {
+        const higher = cycleSteps.find(s => s > current);
+        newCycle = higher || Math.min(80000, current + 5000);
+      } else {
+        const lower = [...cycleSteps].reverse().find(s => s < current);
+        newCycle = lower || Math.max(1000, current - 2000);
+      }
+      this.setDosCycles(newCycle);
+      this.stepDosCycles(direction);
+    } else {
+      // Java (J2ME)
+      const speeds = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0];
+      let idx = speeds.indexOf(this.currentSpeedMultiplier);
+      if (idx === -1) idx = 2; // default 1.0
+      if (direction === 'up' && idx < speeds.length - 1) {
+        this.setSpeed(speeds[idx + 1]);
+      } else if (direction === 'down' && idx > 0) {
+        this.setSpeed(speeds[idx - 1]);
+      }
+    }
+  }
+
+  public updateSpeedUI() {
+    const badge = document.getElementById('speed-badge-text');
+    if (!badge) return;
+    if (this.activeSystem === 'dos') {
+      if (this.currentDosCycles === 'auto') {
+        badge.textContent = this.currentSpeedMultiplier !== 1.0 ? `${this.currentSpeedMultiplier}x` : 'Auto';
+      } else {
+        const k = Math.round((this.currentDosCycles as number) / 1000);
+        badge.textContent = `${k}k`;
+      }
+    } else {
+      badge.textContent = `${this.currentSpeedMultiplier}x`;
+    }
+  }
+
   public async stopActiveRunner() {
     if (this.currentRunner) {
       try {
@@ -1169,6 +2119,47 @@ ${autoexecScript}
     if (j2meFrame) {
       j2meFrame.src = 'about:blank';
     }
+
+    const winxpFrame = document.getElementById('winxp-frame') as HTMLIFrameElement | null;
+    if (winxpFrame) {
+      winxpFrame.src = 'about:blank';
+    }
+    const winxpViewport = document.getElementById('winxp-viewport');
+    if (winxpViewport) {
+      winxpViewport.classList.add('hidden');
+    }
+    if (this.winxpMessageListener) {
+      window.removeEventListener('message', this.winxpMessageListener);
+      this.winxpMessageListener = null;
+    }
+
+    // Clean up WinXP specific controls and cinema viewport
+    const winxpFlagIndicator = document.getElementById('winxp-flag-indicator');
+    winxpFlagIndicator?.classList.add('hidden');
+    const winxpDock = document.getElementById('winxp-controls-dock');
+    winxpDock?.classList.add('hidden');
+    const winxpGamepad = document.getElementById('winxp-touch-gamepad');
+    winxpGamepad?.classList.add('hidden');
+    const winxpKeyboard = document.getElementById('winxp-soft-keyboard');
+    winxpKeyboard?.classList.add('hidden');
+    const winxpFloatingFullBtn = document.getElementById('winxp-floating-fullscreen-btn');
+    winxpFloatingFullBtn?.classList.add('hidden');
+    const winxpHeaderTouchBtn = document.getElementById('winxp-toggle-touch-btn');
+    winxpHeaderTouchBtn?.classList.add('hidden');
+    const winxpHeaderKbBtn = document.getElementById('winxp-toggle-keyboard-btn');
+    winxpHeaderKbBtn?.classList.add('hidden');
+    const winxpHeaderFlagBtn = document.getElementById('winxp-toggle-flag-btn');
+    winxpHeaderFlagBtn?.classList.add('hidden');
+
+    const standardScreen = document.getElementById('standard-screen');
+    const viewportContainer = document.getElementById('viewport-container');
+    standardScreen?.classList.remove('winxp-cinema-screen');
+    viewportContainer?.classList.remove('winxp-cinema-viewport');
+    this.isWinXpRightClickMode = false;
+
+    if (document.fullscreenElement) {
+      document.exitFullscreen().catch(() => {});
+    }
   }
 
   // Upload Handlers
@@ -1208,7 +2199,15 @@ ${autoexecScript}
       if (e.target === modal) closeModal();
     });
 
-    dropzone?.addEventListener('click', () => fileInput?.click());
+    dropzone?.addEventListener('click', (e) => {
+      if (e.target !== fileInput) {
+        fileInput?.click();
+      }
+    });
+
+    fileInput?.addEventListener('click', (e) => {
+      e.stopPropagation();
+    });
 
     dropzone?.addEventListener('dragover', (e) => {
       e.preventDefault();
@@ -1233,31 +2232,70 @@ ${autoexecScript}
       }
     });
 
-    const handleFile = (file: File) => {
+    const handleFile = async (file: File) => {
       currentFile = file;
       const ext = file.name.split('.').pop()?.toLowerCase() || '';
-      
-      let detectedSystem: 'ps1' | 'dos' | 'java' | 'win95' | 'winxp' = 'dos';
-      if (['bin', 'cue', 'iso', 'chd', 'pbp'].includes(ext)) {
-        detectedSystem = 'ps1';
-      } else if (['zip', 'exe', 'com', 'bat'].includes(ext)) {
-        detectedSystem = 'dos';
-      } else if (['jar', 'jad'].includes(ext)) {
-        detectedSystem = 'java';
-      } else if (['img', 'vhd'].includes(ext)) {
-        detectedSystem = 'win95';
+      const unsupportedBox = document.getElementById('unsupported-format-box');
+      const unsupportedText = document.getElementById('unsupported-format-text');
+
+      const isWinXp = ['exe', 'zip'].includes(ext);
+      const isDos = ['zip', 'exe', 'com', 'bat', 'jsdos'].includes(ext);
+      const isJava = ['jar', 'jad'].includes(ext);
+
+      if (!isDos && !isJava && !isWinXp) {
+        if (unsupportedBox) {
+          unsupportedBox.classList.remove('hidden');
+          if (unsupportedText) {
+            unsupportedText.textContent = `".${ext.toUpperCase()}" format is not supported right now. Only Windows XP (.exe, .zip), MS-DOS (.zip, .exe, .com), and Java (.jar) are supported.`;
+          }
+        }
+        if (fileInfoBox) fileInfoBox.classList.add('hidden');
+        return;
       }
 
+      if (unsupportedBox) unsupportedBox.classList.add('hidden');
+
+      let detectedSystem: 'winxp' | 'dos' | 'java' = 'winxp';
+      if (isJava) {
+        detectedSystem = 'java';
+      } else if (['com', 'bat', 'jsdos'].includes(ext)) {
+        detectedSystem = 'dos';
+      } else if (ext === 'exe' || ext === 'zip') {
+        detectedSystem = await this.detectExeSystem(file);
+      }
+
+      const updateBadge = (sys: string) => {
+        if (!badgeEl) return;
+        badgeEl.textContent = sys === 'winxp' ? 'WIN XP' : sys.toUpperCase();
+        if (sys === 'java') {
+          badgeEl.className = 'w-8 h-8 rounded-[7px] bg-[#212121] flex items-center justify-center text-[#00ff66] font-bold text-[11px] uppercase shrink-0';
+        } else if (sys === 'winxp') {
+          badgeEl.className = 'w-8 h-8 rounded-[7px] bg-[#212121] flex items-center justify-center text-[#00c8ff] font-bold text-[11px] uppercase shrink-0';
+        } else {
+          badgeEl.className = 'w-8 h-8 rounded-[7px] bg-[#212121] flex items-center justify-center text-[#0075ff] font-bold text-[11px] uppercase shrink-0';
+        }
+      };
+
       if (fileNameEl) fileNameEl.textContent = file.name;
-      if (fileSizeEl) fileSizeEl.textContent = `${(file.size / (1024 * 1024)).toFixed(2)} MB`;
-      if (badgeEl) badgeEl.textContent = detectedSystem.toUpperCase();
-      if (systemSelect) systemSelect.value = detectedSystem;
+      const sizeStr = file.size < 1024 * 1024 
+        ? `${(file.size / 1024).toFixed(1)} KB`
+        : `${(file.size / (1024 * 1024)).toFixed(2)} MB`;
+      if (fileSizeEl) fileSizeEl.textContent = sizeStr;
+      
+      updateBadge(detectedSystem);
+
+      if (systemSelect) {
+        systemSelect.value = detectedSystem;
+        systemSelect.onchange = () => {
+          updateBadge(systemSelect.value);
+        };
+      }
       if (fileInfoBox) fileInfoBox.classList.remove('hidden');
     };
 
     launchUploadedBtn?.addEventListener('click', () => {
       if (!currentFile) return;
-      const system = (systemSelect?.value || 'dos') as 'dos' | 'ps1' | 'java' | 'win95' | 'winxp';
+      const system = (systemSelect?.value || 'winxp') as 'winxp' | 'dos' | 'java';
       closeModal();
       this.launchGame({
         title: currentFile.name,
@@ -1327,6 +2365,105 @@ ${autoexecScript}
       }
     });
 
+    // Speed & Cycles Controls
+    const speedDownBtn = document.getElementById('speed-down-btn');
+    const speedUpBtn = document.getElementById('speed-up-btn');
+    const speedToggleBtn = document.getElementById('speed-toggle-btn');
+    const speedMenu = document.getElementById('speed-dropdown-menu');
+
+    speedDownBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.stepSpeed('down');
+    });
+
+    speedUpBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.stepSpeed('up');
+    });
+
+    const renderSpeedMenu = () => {
+      if (!speedMenu) return;
+      speedMenu.innerHTML = '';
+
+      if (this.activeSystem === 'dos') {
+        const title = document.createElement('div');
+        title.className = 'px-2 py-1 text-[11px] font-semibold text-[#888888] uppercase tracking-wider border-b border-white/10 mb-1';
+        title.textContent = 'MS-DOS CPU Cycles';
+        speedMenu.appendChild(title);
+
+        const options = [
+          { label: 'Auto (Balanced)', cycles: 'auto', desc: 'Auto 8,000–35,000' },
+          { label: '1,000 Cycles', cycles: 1000, desc: 'PC-XT 8088 (Alley Cat, Digger)' },
+          { label: '3,000 Cycles', cycles: 3000, desc: 'IBM AT 286 (Prince of Persia)' },
+          { label: '8,000 Cycles', cycles: 8000, desc: '386 SX (Wolf3D, Civilization)' },
+          { label: '15,000 Cycles', cycles: 15000, desc: '386 / 486 (Smooth Real Mode)' },
+          { label: '30,000 Cycles', cycles: 30000, desc: '486 DX Turbo (Doom, Duke3D)' },
+          { label: '50,000 Cycles', cycles: 50000, desc: 'Pentium High-Speed' },
+        ];
+
+        options.forEach(opt => {
+          const btn = document.createElement('button');
+          btn.className = `w-full px-2.5 py-1.5 rounded-[6px] text-left hover:bg-white/10 transition flex flex-col cursor-pointer ${
+            this.currentDosCycles === opt.cycles ? 'bg-[#0075ff]/20 text-[#0075ff]' : 'text-[#e5e5e5]'
+          }`;
+          btn.innerHTML = `<span class="font-medium text-[12px]">${opt.label}</span><span class="text-[10px] text-[#888888]">${opt.desc}</span>`;
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            this.setDosCycles(opt.cycles as any);
+            speedMenu.classList.add('hidden');
+          });
+          speedMenu.appendChild(btn);
+        });
+      } else {
+        const title = document.createElement('div');
+        title.className = 'px-2 py-1 text-[11px] font-semibold text-[#888888] uppercase tracking-wider border-b border-white/10 mb-1';
+        title.textContent = 'Java (J2ME) Speed';
+        speedMenu.appendChild(title);
+
+        const options = [
+          { label: '0.5x Slow Motion', speed: 0.5, desc: 'For games running too fast' },
+          { label: '0.75x Relaxed', speed: 0.75, desc: 'Smoothed frame pacing' },
+          { label: '1.0x Normal (30 FPS)', speed: 1.0, desc: 'Authentic Nokia phone speed' },
+          { label: '1.25x Brisk', speed: 1.25, desc: 'Enhanced responsiveness' },
+          { label: '1.5x Fast', speed: 1.5, desc: 'Fast-paced action' },
+          { label: '2.0x Turbo (60 FPS)', speed: 2.0, desc: 'Double execution speed' },
+        ];
+
+        options.forEach(opt => {
+          const btn = document.createElement('button');
+          btn.className = `w-full px-2.5 py-1.5 rounded-[6px] text-left hover:bg-white/10 transition flex flex-col cursor-pointer ${
+            this.currentSpeedMultiplier === opt.speed ? 'bg-[#f59e0b]/20 text-[#f59e0b]' : 'text-[#e5e5e5]'
+          }`;
+          btn.innerHTML = `<span class="font-medium text-[12px]">${opt.label}</span><span class="text-[10px] text-[#888888]">${opt.desc}</span>`;
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            this.setSpeed(opt.speed);
+            speedMenu.classList.add('hidden');
+          });
+          speedMenu.appendChild(btn);
+        });
+      }
+    };
+
+    speedToggleBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!speedMenu) return;
+      if (speedMenu.classList.contains('hidden')) {
+        renderSpeedMenu();
+        speedMenu.classList.remove('hidden');
+      } else {
+        speedMenu.classList.add('hidden');
+      }
+    });
+
+    document.addEventListener('click', (e) => {
+      if (speedMenu && !speedMenu.classList.contains('hidden')) {
+        if (!speedMenu.contains(e.target as Node) && !speedToggleBtn?.contains(e.target as Node)) {
+          speedMenu.classList.add('hidden');
+        }
+      }
+    });
+
     document.getElementById('open-modal-controls-btn')?.addEventListener('click', () => {
       const controlsModal = document.getElementById('controls-modal');
       controlsModal?.classList.remove('opacity-0', 'pointer-events-none');
@@ -1363,6 +2500,28 @@ ${autoexecScript}
         return;
       }
 
+      // Speed / Cycles shortcuts: [ to slow down, ] to speed up, \ to reset
+      if (e.key === '[') {
+        e.preventDefault();
+        this.stepSpeed('down');
+        return;
+      }
+      if (e.key === ']') {
+        e.preventDefault();
+        this.stepSpeed('up');
+        return;
+      }
+      if (e.key === '\\') {
+        e.preventDefault();
+        if (this.activeSystem === 'dos') {
+          this.setDosCycles('auto');
+          this.setSpeed(1.0);
+        } else {
+          this.setSpeed(1.0);
+        }
+        return;
+      }
+
       // Hide focus pill on first interaction
       if (focusOverlay && !focusOverlay.classList.contains('hidden')) {
         focusOverlay.classList.add('opacity-0');
@@ -1370,6 +2529,17 @@ ${autoexecScript}
       }
 
       if (this.activeSystem === 'dos') {
+        if (e.ctrlKey && e.key === 'F11') {
+          e.preventDefault();
+          this.stepSpeed('down');
+          return;
+        }
+        if (e.ctrlKey && e.key === 'F12') {
+          e.preventDefault();
+          this.stepSpeed('up');
+          return;
+        }
+
         const preventKeys = [
           'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' ',
           'Tab', 'Alt', 'F1', 'F2', 'F3', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'F11', 'F12'
@@ -1467,6 +2637,9 @@ ${autoexecScript}
       audioBtn.classList.toggle('text-[#f87171]', this.isMuted);
       if (this.currentRunner && typeof this.currentRunner.setVolume === 'function') {
         this.currentRunner.setVolume(this.isMuted ? 0 : this.masterVolume);
+      }
+      if (this.activeSystem === 'winxp') {
+        xpAudio.isMuted = this.isMuted;
       }
       this.showToast(this.isMuted ? 'Muted' : 'Sound Restored (Sound Blaster 16)');
     });
@@ -1598,6 +2771,118 @@ ${autoexecScript}
         this.sendJ2MEKey(mapped, false);
       }
     });
+
+    // ----------------------------------------------------
+    // Windows XP Controls, HUD Dock, Gamepad & Fullscreen Wiring
+    // ----------------------------------------------------
+    const toggleWinXpGamepad = () => {
+      this.isWinXpTouchGamepadVisible = !this.isWinXpTouchGamepadVisible;
+      const gamepad = document.getElementById('winxp-touch-gamepad');
+      const headerBtn = document.getElementById('winxp-toggle-touch-btn');
+      const dockBtn = document.getElementById('winxp-dock-touch-btn');
+      gamepad?.classList.toggle('hidden', !this.isWinXpTouchGamepadVisible);
+      headerBtn?.classList.toggle('bg-[#0075ff]/25', this.isWinXpTouchGamepadVisible);
+      headerBtn?.classList.toggle('border-[#0075ff]', this.isWinXpTouchGamepadVisible);
+      dockBtn?.classList.toggle('bg-[#0075ff]/25', this.isWinXpTouchGamepadVisible);
+      if (this.isWinXpTouchGamepadVisible) {
+        this.setupWinXpVirtualGamepad();
+        this.showToast('Touch Gamepad: ON');
+      } else {
+        this.showToast('Touch Gamepad: Hidden');
+      }
+    };
+
+    document.getElementById('winxp-toggle-touch-btn')?.addEventListener('click', toggleWinXpGamepad);
+    document.getElementById('winxp-dock-touch-btn')?.addEventListener('click', toggleWinXpGamepad);
+    document.getElementById('winxp-close-gamepad-btn')?.addEventListener('click', toggleWinXpGamepad);
+
+    const toggleWinXpKeyboard = () => {
+      this.isWinXpKeyboardVisible = !this.isWinXpKeyboardVisible;
+      const kb = document.getElementById('winxp-soft-keyboard');
+      const headerBtn = document.getElementById('winxp-toggle-keyboard-btn');
+      const dockBtn = document.getElementById('winxp-dock-kb-btn');
+      kb?.classList.toggle('hidden', !this.isWinXpKeyboardVisible);
+      headerBtn?.classList.toggle('bg-[#22c55e]/25', this.isWinXpKeyboardVisible);
+      headerBtn?.classList.toggle('border-[#22c55e]', this.isWinXpKeyboardVisible);
+      dockBtn?.classList.toggle('bg-[#22c55e]/25', this.isWinXpKeyboardVisible);
+      if (this.isWinXpKeyboardVisible) {
+        this.renderWinXpKeyboard();
+        this.showToast('Virtual Keyboard: ON');
+      } else {
+        this.showToast('Virtual Keyboard: Closed');
+      }
+    };
+
+    document.getElementById('winxp-toggle-keyboard-btn')?.addEventListener('click', toggleWinXpKeyboard);
+    document.getElementById('winxp-dock-kb-btn')?.addEventListener('click', toggleWinXpKeyboard);
+    document.getElementById('winxp-close-kb-btn')?.addEventListener('click', toggleWinXpKeyboard);
+
+    document.getElementById('winxp-toggle-flag-btn')?.addEventListener('click', () => {
+      this.toggleWinXpRightClickMode();
+    });
+    document.getElementById('winxp-exit-flag-mode-btn')?.addEventListener('click', () => {
+      this.setWinXpRightClickMode(false);
+    });
+
+    // Windows XP Controls Dock Collapse/Expand
+    const dockCard = document.getElementById('winxp-dock-card');
+    const dockExpandBtn = document.getElementById('winxp-dock-expand-btn');
+
+    document.getElementById('winxp-dock-minimize-btn')?.addEventListener('click', () => {
+      this.isWinXpDockCollapsed = true;
+      dockCard?.classList.add('hidden');
+      dockExpandBtn?.classList.remove('hidden');
+    });
+
+    dockExpandBtn?.addEventListener('click', () => {
+      this.isWinXpDockCollapsed = false;
+      dockCard?.classList.remove('hidden');
+      dockExpandBtn?.classList.add('hidden');
+    });
+
+    // Direct Fullscreen Button Handlers
+    const toggleDirectFullscreen = () => {
+      if (!document.fullscreenElement) {
+        modal?.requestFullscreen().catch(() => {});
+        this.showToast('Direct Fullscreen Mode');
+      } else {
+        document.exitFullscreen().catch(() => {});
+        this.showToast('Exited Fullscreen');
+      }
+    };
+
+    document.getElementById('winxp-floating-fullscreen-btn')?.addEventListener('click', toggleDirectFullscreen);
+
+    // Synchronize Fullscreen state across UI
+    document.addEventListener('fullscreenchange', () => {
+      const isFull = !!document.fullscreenElement;
+      const fullSpan = fullBtn?.querySelector('span');
+      if (fullSpan) fullSpan.textContent = isFull ? 'Exit Full' : 'Full';
+
+      const floatingText = document.getElementById('winxp-fullscreen-btn-text');
+      if (floatingText) floatingText.textContent = isFull ? 'Exit Full' : 'Fullscreen';
+
+      const standardScreen = document.getElementById('standard-screen');
+      const viewportContainer = document.getElementById('viewport-container');
+      if (this.activeSystem === 'winxp' || isFull) {
+        standardScreen?.classList.add('winxp-cinema-screen');
+        viewportContainer?.classList.add('winxp-cinema-viewport');
+      } else {
+        standardScreen?.classList.remove('winxp-cinema-screen');
+        viewportContainer?.classList.remove('winxp-cinema-viewport');
+      }
+    });
+
+    // Keyboard Shortcuts for Windows XP Gaming
+    window.addEventListener('keydown', (e) => {
+      if (this.activeSystem !== 'winxp') return;
+
+      // Toggle Fullscreen with 'f' (when not typing in virtual keyboard) or Alt+Enter
+      if ((e.key.toLowerCase() === 'f' && e.altKey) || (e.key === 'Enter' && e.altKey)) {
+        e.preventDefault();
+        toggleDirectFullscreen();
+      }
+    });
   }
 
   // Comprehensive Library Display, Filter & Sort Engine
@@ -1665,16 +2950,21 @@ ${autoexecScript}
       }
     });
 
-    // Filter Cards
-    let visibleCount = 0;
+    // Filter & Sort Engine with Pagination
     const q = this.libState.search.toLowerCase().trim();
+    const isLibrary = Boolean(grid);
+    const libraryCards = isLibrary && grid ? (Array.from(grid.querySelectorAll('.game-card')) as HTMLElement[]) : (Array.from(cards) as HTMLElement[]);
 
-    cards.forEach((card, index) => {
-      const cardEl = card as HTMLElement;
+    libraryCards.forEach((cardEl, index) => {
       if (!cardEl.hasAttribute('data-orig-index')) {
         cardEl.setAttribute('data-orig-index', String(index));
       }
+    });
 
+    const matchingCards: HTMLElement[] = [];
+    const nonMatchingCards: HTMLElement[] = [];
+
+    libraryCards.forEach((cardEl) => {
       const cSys = cardEl.getAttribute('data-system') || '';
       const cGenreCat = cardEl.getAttribute('data-genre-category') || '';
       const cEra = cardEl.getAttribute('data-era') || '';
@@ -1690,49 +2980,97 @@ ${autoexecScript}
       const matchSearch = !q || cTitle.includes(q) || cSys.includes(q) || cGenre.includes(q) || cTags.includes(q) || cYear.includes(q);
 
       if (matchSystem && matchGenre && matchEra && matchTag && matchSearch) {
-        cardEl.classList.remove('hidden');
-        cardEl.style.removeProperty('display');
-        visibleCount++;
+        matchingCards.push(cardEl);
       } else {
-        cardEl.classList.add('hidden');
-        cardEl.style.display = 'none';
+        nonMatchingCards.push(cardEl);
       }
     });
 
-    // Sort Cards
-    if (grid && cards.length > 0) {
-      const sortedCards = Array.from(cards).sort((a, b) => {
-        const elA = a as HTMLElement;
-        const elB = b as HTMLElement;
-        const sort = this.libState.sort;
+    // Sort matching cards
+    const sort = this.libState.sort;
+    matchingCards.sort((elA, elB) => {
+      if (sort === 'year-desc') {
+        return (Number(elB.getAttribute('data-year')) || 0) - (Number(elA.getAttribute('data-year')) || 0);
+      } else if (sort === 'year-asc') {
+        return (Number(elA.getAttribute('data-year')) || 0) - (Number(elB.getAttribute('data-year')) || 0);
+      } else if (sort === 'title-asc') {
+        return (elA.getAttribute('data-title') || '').localeCompare(elB.getAttribute('data-title') || '');
+      } else if (sort === 'title-desc') {
+        return (elB.getAttribute('data-title') || '').localeCompare(elA.getAttribute('data-title') || '');
+      } else if (sort === 'rating-desc') {
+        return (Number(elB.getAttribute('data-rating')) || 0) - (Number(elA.getAttribute('data-rating')) || 0);
+      } else {
+        return (Number(elA.getAttribute('data-orig-index')) || 0) - (Number(elB.getAttribute('data-orig-index')) || 0);
+      }
+    });
 
-        if (sort === 'year-desc') {
-          return (Number(elB.getAttribute('data-year')) || 0) - (Number(elA.getAttribute('data-year')) || 0);
-        } else if (sort === 'year-asc') {
-          return (Number(elA.getAttribute('data-year')) || 0) - (Number(elB.getAttribute('data-year')) || 0);
-        } else if (sort === 'title-asc') {
-          return (elA.getAttribute('data-title') || '').localeCompare(elB.getAttribute('data-title') || '');
-        } else if (sort === 'title-desc') {
-          return (elB.getAttribute('data-title') || '').localeCompare(elA.getAttribute('data-title') || '');
-        } else if (sort === 'rating-desc') {
-          return (Number(elB.getAttribute('data-rating')) || 0) - (Number(elA.getAttribute('data-rating')) || 0);
+    // Reorder DOM inside #games-grid in sorted order
+    if (grid && libraryCards.length > 0) {
+      matchingCards.forEach((card) => {
+        if (emptyState) grid.insertBefore(card, emptyState);
+        else grid.appendChild(card);
+      });
+      nonMatchingCards.forEach((card) => {
+        if (emptyState) grid.insertBefore(card, emptyState);
+        else grid.appendChild(card);
+      });
+    }
+
+    const totalGames = matchingCards.length;
+
+    if (isLibrary) {
+      // Calculate pagination (max 22 games per page)
+      const totalPages = Math.max(1, Math.ceil(totalGames / this.pageSize));
+      if (this.libState.page > totalPages) {
+        this.libState.page = totalPages;
+      }
+      if (this.libState.page < 1) {
+        this.libState.page = 1;
+      }
+
+      const startIndex = (this.libState.page - 1) * this.pageSize;
+      const endIndex = startIndex + this.pageSize;
+
+      // Show only cards for the active page
+      matchingCards.forEach((card, idx) => {
+        if (idx >= startIndex && idx < endIndex) {
+          card.classList.remove('hidden');
+          card.style.removeProperty('display');
         } else {
-          return (Number(elA.getAttribute('data-orig-index')) || 0) - (Number(elB.getAttribute('data-orig-index')) || 0);
+          card.classList.add('hidden');
+          card.style.display = 'none';
         }
       });
 
-      sortedCards.forEach((card) => {
-        if (emptyState) {
-          grid.insertBefore(card, emptyState);
-        } else {
-          grid.appendChild(card);
-        }
+      // Hide all non-matching cards
+      nonMatchingCards.forEach((card) => {
+        card.classList.add('hidden');
+        card.style.display = 'none';
+      });
+
+      // Render pagination UI controls
+      this.renderPagination(totalGames, totalPages, startIndex, endIndex);
+
+      // Top mini indicator
+      const topPageIndicator = document.getElementById('top-page-indicator');
+      if (topPageIndicator) {
+        topPageIndicator.innerHTML = `Page <span class="text-[#ffffff] font-medium">${this.libState.page}</span> of <span class="text-[#ffffff] font-medium">${totalPages}</span>`;
+      }
+    } else {
+      // Non-library page (e.g. homepage spotlights)
+      matchingCards.forEach((card) => {
+        card.classList.remove('hidden');
+        card.style.removeProperty('display');
+      });
+      nonMatchingCards.forEach((card) => {
+        card.classList.add('hidden');
+        card.style.display = 'none';
       });
     }
 
     // Toggle Empty State
     if (emptyState) {
-      if (visibleCount === 0) {
+      if (totalGames === 0) {
         emptyState.classList.remove('hidden');
       } else {
         emptyState.classList.add('hidden');
@@ -1741,10 +3079,10 @@ ${autoexecScript}
 
     // Update Count Badges
     if (libCountSpan) {
-      libCountSpan.textContent = String(visibleCount);
+      libCountSpan.textContent = String(totalGames);
     }
     if (countBadge) {
-      countBadge.textContent = `${visibleCount} Titles`;
+      countBadge.textContent = `${totalGames} Titles`;
     }
 
     // Has Active Filter Check
@@ -1785,6 +3123,7 @@ ${autoexecScript}
           const sysNames: Record<string, string> = { ps1: 'PS1', dos: 'MS-DOS', java: 'Java J2ME', win95: 'Win 95', winxp: 'Win XP' };
           createChip(`System: ${sysNames[this.libState.system] || this.libState.system}`, () => {
             this.libState.system = 'all';
+            this.libState.page = 1;
             this.updateLibraryDisplay();
           });
         }
@@ -1801,6 +3140,7 @@ ${autoexecScript}
           };
           createChip(`Genre: ${genreLabels[this.libState.genreCategory] || this.libState.genreCategory}`, () => {
             this.libState.genreCategory = 'all';
+            this.libState.page = 1;
             this.updateLibraryDisplay();
           });
         }
@@ -1808,6 +3148,7 @@ ${autoexecScript}
         if (this.libState.era !== 'all') {
           createChip(`Era: ${this.libState.era}`, () => {
             this.libState.era = 'all';
+            this.libState.page = 1;
             this.updateLibraryDisplay();
           });
         }
@@ -1815,6 +3156,7 @@ ${autoexecScript}
         if (this.libState.tag !== 'all') {
           createChip(`Tag: #${this.libState.tag}`, () => {
             this.libState.tag = 'all';
+            this.libState.page = 1;
             this.updateLibraryDisplay();
           });
         }
@@ -1823,6 +3165,7 @@ ${autoexecScript}
           createChip(`Search: "${this.libState.search}"`, () => {
             this.libState.search = '';
             if (searchInput) searchInput.value = '';
+            this.libState.page = 1;
             this.updateLibraryDisplay();
           });
         }
@@ -1841,8 +3184,86 @@ ${autoexecScript}
       if (this.libState.era !== 'all') params.set('era', this.libState.era);
       if (this.libState.tag !== 'all') params.set('tag', this.libState.tag);
       if (this.libState.search.trim() !== '') params.set('q', this.libState.search.trim());
+      if (this.libState.sort !== 'featured') params.set('sort', this.libState.sort);
+      if (this.libState.page > 1) params.set('page', String(this.libState.page));
       const qs = params.toString();
       window.history.replaceState(null, '', qs ? `/library?${qs}` : '/library');
+    }
+  }
+
+  // Render Dynamic Pagination Controls
+  private renderPagination(totalGames: number, totalPages: number, _startIndex?: number, _endIndex?: number) {
+    const paginationEl = document.getElementById('library-pagination');
+    if (!paginationEl) return;
+
+    paginationEl.setAttribute('data-total-pages', String(totalPages));
+
+    if (totalGames === 0) {
+      paginationEl.classList.add('hidden');
+      paginationEl.classList.remove('flex');
+      return;
+    }
+
+    paginationEl.classList.remove('hidden');
+    paginationEl.classList.add('flex');
+
+    const prevBtn = document.getElementById('pagination-prev-btn') as HTMLButtonElement | null;
+    const nextBtn = document.getElementById('pagination-next-btn') as HTMLButtonElement | null;
+    const numbersContainer = document.getElementById('pagination-numbers');
+
+    if (prevBtn) {
+      prevBtn.disabled = this.libState.page <= 1;
+    }
+    if (nextBtn) {
+      nextBtn.disabled = this.libState.page >= totalPages;
+    }
+
+    if (numbersContainer) {
+      const pages = this.getPageNumbers(this.libState.page, totalPages);
+      numbersContainer.innerHTML = pages.map((item) => {
+        if (item === '...') {
+          return `<span class="w-7 h-8 flex items-center justify-center text-[12px] text-[#737373] select-none font-medium shrink-0">…</span>`;
+        }
+        const isActive = item === this.libState.page;
+        if (isActive) {
+          return `<button type="button" class="page-num-btn min-w-[32px] h-8 px-2 rounded-[7px] text-[12px] font-semibold bg-[#0075ff] text-[#ffffff] border border-transparent shadow-sm shadow-[#0075ff]/20 flex items-center justify-center cursor-default shrink-0" data-page="${item}" aria-current="page">${item}</button>`;
+        } else {
+          return `<button type="button" class="page-num-btn min-w-[32px] h-8 px-2 rounded-[7px] text-[12px] font-medium bg-[#212121] hover:bg-[#292929] text-[#999999] hover:text-[#ffffff] border border-white/10 flex items-center justify-center transition-colors cursor-pointer shrink-0" data-page="${item}">${item}</button>`;
+        }
+      }).join('');
+    }
+  }
+
+  // Smart Window Page Numbers: Max 7 visible items (e.g. 1, 2, 3, 4, ..., 12)
+  private getPageNumbers(current: number, total: number): (number | string)[] {
+    if (total <= 7) {
+      return Array.from({ length: total }, (_, i) => i + 1);
+    }
+    if (current <= 3) {
+      return [1, 2, 3, 4, '...', total];
+    }
+    if (current >= total - 2) {
+      return [1, '...', total - 3, total - 2, total - 1, total];
+    }
+    return [1, '...', current - 1, current, current + 1, '...', total];
+  }
+
+  // Navigate to Target Page with Smooth Scroll
+  public goToPage(page: number) {
+    const paginationEl = document.getElementById('library-pagination');
+    const totalPages = paginationEl 
+      ? parseInt(paginationEl.getAttribute('data-total-pages') || '1', 10) 
+      : 1;
+
+    if (page < 1 || page > totalPages || page === this.libState.page) return;
+
+    this.libState.page = page;
+    this.updateLibraryDisplay();
+
+    const scrollTarget = document.getElementById('library') || document.getElementById('games-grid');
+    if (scrollTarget) {
+      const targetOffset = scrollTarget.getBoundingClientRect().top + window.pageYOffset - 24;
+      window.scrollTo({ top: Math.max(0, targetOffset), behavior: 'smooth' });
     }
   }
 
@@ -1869,6 +3290,7 @@ ${autoexecScript}
         if (isLibraryPage) {
           e.preventDefault();
           this.libState.system = system;
+          this.libState.page = 1;
           this.updateLibraryDisplay();
 
           if (target.closest('aside')) {
@@ -1883,18 +3305,21 @@ ${autoexecScript}
     // Genre Select Change
     genreSelect?.addEventListener('change', (e) => {
       this.libState.genreCategory = (e.target as HTMLSelectElement).value;
+      this.libState.page = 1;
       this.updateLibraryDisplay();
     });
 
     // Year / Era Select Change
     yearSelect?.addEventListener('change', (e) => {
       this.libState.era = (e.target as HTMLSelectElement).value;
+      this.libState.page = 1;
       this.updateLibraryDisplay();
     });
 
     // Sort Order Select Change
     sortSelect?.addEventListener('change', (e) => {
       this.libState.sort = (e.target as HTMLSelectElement).value;
+      this.libState.page = 1;
       this.updateLibraryDisplay();
     });
 
@@ -1904,6 +3329,7 @@ ${autoexecScript}
         const target = e.currentTarget as HTMLElement;
         const tag = target.getAttribute('data-tag') || 'all';
         this.libState.tag = (this.libState.tag === tag && tag !== 'all') ? 'all' : tag;
+        this.libState.page = 1;
         this.updateLibraryDisplay();
       });
     });
@@ -1915,6 +3341,7 @@ ${autoexecScript}
         const target = e.currentTarget as HTMLElement;
         const tag = target.getAttribute('data-tag') || 'all';
         this.libState.tag = tag;
+        this.libState.page = 1;
         this.updateLibraryDisplay();
         window.scrollTo({ top: 220, behavior: 'smooth' });
       });
@@ -1923,6 +3350,7 @@ ${autoexecScript}
     // Clear Search Input Button
     clearSearchBtn?.addEventListener('click', () => {
       this.libState.search = '';
+      this.libState.page = 1;
       if (searchInput) searchInput.value = '';
       this.updateLibraryDisplay();
       searchInput?.focus();
@@ -1936,6 +3364,7 @@ ${autoexecScript}
       this.libState.tag = 'all';
       this.libState.search = '';
       this.libState.sort = 'featured';
+      this.libState.page = 1;
       if (searchInput) searchInput.value = '';
       this.updateLibraryDisplay();
     };
@@ -1943,7 +3372,7 @@ ${autoexecScript}
     resetFiltersBtn?.addEventListener('click', resetAll);
     emptyResetBtn?.addEventListener('click', resetAll);
 
-    // Initial Params from URL (e.g. /library?system=ps1&genre=fighting&tag=FPS)
+    // Initial Params from URL (e.g. /library?system=ps1&genre=fighting&tag=FPS&page=2)
     const urlParams = new URLSearchParams(window.location.search);
     if (urlParams.get('system')) this.libState.system = urlParams.get('system')!;
     if (urlParams.get('genre')) this.libState.genreCategory = urlParams.get('genre')!;
@@ -1951,6 +3380,46 @@ ${autoexecScript}
     if (urlParams.get('tag')) this.libState.tag = urlParams.get('tag')!;
     if (urlParams.get('q')) this.libState.search = urlParams.get('q')!;
     if (urlParams.get('sort')) this.libState.sort = urlParams.get('sort')!;
+    if (urlParams.get('page')) {
+      const p = parseInt(urlParams.get('page') || '1', 10);
+      if (!isNaN(p) && p >= 1) this.libState.page = p;
+    }
+
+    // Pagination Listeners
+    const prevBtn = document.getElementById('pagination-prev-btn');
+    const nextBtn = document.getElementById('pagination-next-btn');
+    const numbersContainer = document.getElementById('pagination-numbers');
+
+    prevBtn?.addEventListener('click', () => {
+      this.goToPage(this.libState.page - 1);
+    });
+
+    nextBtn?.addEventListener('click', () => {
+      this.goToPage(this.libState.page + 1);
+    });
+
+    numbersContainer?.addEventListener('click', (e) => {
+      const btn = (e.target as HTMLElement).closest('.page-num-btn');
+      if (!btn) return;
+      const targetPage = parseInt(btn.getAttribute('data-page') || '', 10);
+      if (!isNaN(targetPage)) {
+        this.goToPage(targetPage);
+      }
+    });
+
+    window.addEventListener('popstate', () => {
+      if (window.location.pathname.includes('/library')) {
+        const params = new URLSearchParams(window.location.search);
+        this.libState.system = params.get('system') || 'all';
+        this.libState.genreCategory = params.get('genre') || 'all';
+        this.libState.era = params.get('era') || 'all';
+        this.libState.tag = params.get('tag') || 'all';
+        this.libState.search = params.get('q') || '';
+        this.libState.sort = params.get('sort') || 'featured';
+        this.libState.page = parseInt(params.get('page') || '1', 10) || 1;
+        this.updateLibraryDisplay();
+      }
+    });
 
     // Initial render
     this.updateLibraryDisplay();

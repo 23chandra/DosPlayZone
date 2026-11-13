@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Windows XP / Win32 Web Core - BoxedWine</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #000000;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #viewport-container {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    #boxedWineCanvas {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      outline: none;
+      background: #000000;
+    }
+    #loading-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: #000000;
+      z-index: 50;
+      transition: opacity 0.4s ease;
+      padding: 20px;
+      text-align: center;
+    }
+    #loading-overlay.fade-out {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .loader-card {
+      background: #212121;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 16px;
+      padding: 24px 32px;
+      max-width: 440px;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.8);
+    }
+    .spinner-ring {
+      width: 44px;
+      height: 44px;
+      border: 3px solid rgba(0, 117, 255, 0.2);
+      border-top-color: #0075ff;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin-bottom: 16px;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    .loader-title {
+      font-size: 16px;
+      font-weight: 600;
+      color: #ffffff;
+      margin-bottom: 6px;
+      letter-spacing: -0.2px;
+    }
+    .loader-sub {
+      font-size: 13px;
+      color: #999999;
+      margin-bottom: 16px;
+      line-height: 1.4;
+    }
+    .bar-wrap {
+      width: 100%;
+      height: 6px;
+      background: #292929;
+      border-radius: 3px;
+      overflow: hidden;
+      margin-bottom: 10px;
+    }
+    .bar-fill {
+      width: 0%;
+      height: 100%;
+      background: #0075ff;
+      border-radius: 3px;
+      transition: width 0.2s ease;
+    }
+    .loader-meta {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: #777777;
+    }
+    #log-preview {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
+      color: #666666;
+      margin-top: 12px;
+      max-height: 40px;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      width: 100%;
+    }
+  </style>
+</head>
+<body>
+  <section id="viewport-container">
+    <canvas id="boxedWineCanvas" width="800" height="600" tabindex="1"></canvas>
+    
+    <div id="loading-overlay">
+      <div class="loader-card">
+        <div class="spinner-ring"></div>
+        <div class="loader-title" id="load-title">Starting Windows XP Win32 Core...</div>
+        <div class="loader-sub" id="load-sub">Downloading BoxedWine x86 WebAssembly & Wine packages</div>
+        <div class="bar-wrap">
+          <div class="bar-fill" id="bar-fill"></div>
+        </div>
+        <div class="loader-meta">
+          <span id="load-detail">Connecting...</span>
+          <span id="load-pct">0%</span>
+        </div>
+        <div id="log-preview">Initial setup...</div>
+      </div>
+    </div>
+  </section>
+
+  <script src="/emulators/boxedwine/browserfs.boxedwine.js"></script>
+  <script src="/emulators/boxedwine/boxedwine-shell.js"></script>
+
+  <script>
+    (function () {
+      const canvas = document.getElementById('boxedWineCanvas');
+      window.canvas = canvas;
+      window.Module = window.Module || {};
+      window.Module.canvas = canvas;
+
+      // Seamless alias for getElementById('canvas')
+      const origGetById = document.getElementById.bind(document);
+      document.getElementById = function (id) {
+        if (id === 'canvas') return canvas;
+        return origGetById(id);
+      };
+
+      const overlay = document.getElementById('loading-overlay');
+      const titleEl = document.getElementById('load-title');
+      const subEl = document.getElementById('load-sub');
+      const fillEl = document.getElementById('bar-fill');
+      const detailEl = document.getElementById('load-detail');
+      const pctEl = document.getElementById('load-pct');
+      const logEl = document.getElementById('log-preview');
+
+      function updateProgress(pct, detail, sub) {
+        if (fillEl) fillEl.style.width = Math.min(100, Math.max(0, pct)) + '%';
+        if (pctEl) pctEl.textContent = Math.round(pct) + '%';
+        if (detailEl && detail) detailEl.textContent = detail;
+        if (subEl && sub) subEl.textContent = sub;
+      }
+
+      function arrayBufferToBase64(buffer) {
+        let binary = '';
+        const bytes = new Uint8Array(buffer);
+        const len = bytes.byteLength;
+        const chunkSize = 0x8000;
+        for (let i = 0; i < len; i += chunkSize) {
+          const chunk = bytes.subarray(i, Math.min(i + chunkSize, len));
+          binary += String.fromCharCode.apply(null, chunk);
+        }
+        return btoa(binary);
+      }
+
+      canvas.addEventListener('click', () => {
+        canvas.focus();
+      });
+
+      function hideLoader() {
+        if (overlay && !overlay.classList.contains('fade-out')) {
+          overlay.classList.add('fade-out');
+          setTimeout(() => {
+            overlay.style.display = 'none';
+            canvas.focus();
+          }, 450);
+          try {
+            window.parent.postMessage({ type: 'BOXEDWINE_READY' }, '*');
+          } catch (e) {}
+        }
+      }
+
+      // ----------------------------------------------------
+      // Robust Virtual Controls & Input Simulation Engine
+      // ----------------------------------------------------
+      let isRightClickMode = false;
+
+      window.setRightClickMode = function (enabled) {
+        isRightClickMode = !!enabled;
+        try {
+          window.parent.postMessage({ type: 'BOXEDWINE_RIGHT_CLICK_MODE_STATE', enabled: isRightClickMode }, '*');
+        } catch (e) {}
+      };
+
+      // Prevent default browser context menu inside emulator viewport
+      canvas.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        return false;
+      });
+      document.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        return false;
+      });
+
+      // Synthetic keyboard event dispatcher
+      window.simulateKeyEvent = function (eventType, key, code, keyCode) {
+        const kCode = keyCode || (key && key.length === 1 ? key.toUpperCase().charCodeAt(0) : 0);
+        const ev = new KeyboardEvent(eventType || 'keydown', {
+          key: key,
+          code: code || key,
+          keyCode: kCode,
+          which: kCode,
+          bubbles: true,
+          cancelable: true
+        });
+        canvas.focus();
+        canvas.dispatchEvent(ev);
+        window.dispatchEvent(ev);
+        document.dispatchEvent(ev);
+      };
+
+      // Synthetic mouse click and double-click dispatcher
+      window.simulateClick = function (button, doubleClick, x, y) {
+        const rect = canvas.getBoundingClientRect();
+        const clientX = x !== undefined ? rect.left + (x * rect.width) / canvas.width : rect.left + rect.width / 2;
+        const clientY = y !== undefined ? rect.top + (y * rect.height) / canvas.height : rect.top + rect.height / 2;
+        const btn = button !== undefined ? button : (isRightClickMode ? 2 : 0);
+        const btns = btn === 2 ? 2 : 1;
+
+        const mDown = new MouseEvent('mousedown', {
+          button: btn,
+          buttons: btns,
+          clientX: clientX,
+          clientY: clientY,
+          bubbles: true,
+          cancelable: true
+        });
+        const mUp = new MouseEvent('mouseup', {
+          button: btn,
+          buttons: 0,
+          clientX: clientX,
+          clientY: clientY,
+          bubbles: true,
+          cancelable: true
+        });
+
+        canvas.dispatchEvent(mDown);
+        setTimeout(() => {
+          canvas.dispatchEvent(mUp);
+          if (doubleClick) {
+            setTimeout(() => {
+              canvas.dispatchEvent(mDown);
+              setTimeout(() => {
+                canvas.dispatchEvent(mUp);
+                canvas.dispatchEvent(new MouseEvent('dblclick', {
+                  button: btn,
+                  clientX: clientX,
+                  clientY: clientY,
+                  bubbles: true
+                }));
+              }, 30);
+            }, 50);
+          }
+        }, 30);
+      };
+
+      // Intercept left clicks in capturing phase when Right-Click / Flag Mode is active
+      canvas.addEventListener('mousedown', function (e) {
+        if (isRightClickMode && e.button === 0) {
+          e.stopImmediatePropagation();
+          const rightDown = new MouseEvent('mousedown', {
+            button: 2,
+            buttons: 2,
+            clientX: e.clientX,
+            clientY: e.clientY,
+            bubbles: true,
+            cancelable: true
+          });
+          canvas.dispatchEvent(rightDown);
+        }
+      }, true);
+
+      canvas.addEventListener('mouseup', function (e) {
+        if (isRightClickMode && e.button === 0) {
+          e.stopImmediatePropagation();
+          const rightUp = new MouseEvent('mouseup', {
+            button: 2,
+            buttons: 0,
+            clientX: e.clientX,
+            clientY: e.clientY,
+            bubbles: true,
+            cancelable: true
+          });
+          canvas.dispatchEvent(rightUp);
+        }
+      }, true);
+
+      // Direct touchscreen-to-mouse translation for mobile & tablet gameplay
+      function handleTouchAsMouse(e, eventType) {
+        if (!e.touches && !e.changedTouches) return;
+        const t = e.touches[0] || e.changedTouches[0];
+        if (!t) return;
+        e.preventDefault();
+        const btn = isRightClickMode ? 2 : 0;
+        const btns = eventType === 'mouseup' ? 0 : (btn === 2 ? 2 : 1);
+        const mEv = new MouseEvent(eventType, {
+          button: btn,
+          buttons: btns,
+          clientX: t.clientX,
+          clientY: t.clientY,
+          bubbles: true,
+          cancelable: true
+        });
+        canvas.dispatchEvent(mEv);
+      }
+
+      canvas.addEventListener('touchstart', (e) => handleTouchAsMouse(e, 'mousedown'), { passive: false });
+      canvas.addEventListener('touchmove', (e) => handleTouchAsMouse(e, 'mousemove'), { passive: false });
+      canvas.addEventListener('touchend', (e) => handleTouchAsMouse(e, 'mouseup'), { passive: false });
+
+      async function bootWithConfig(config) {
+        const { appPayloadBuffer, appPayloadBase64, program, title, width = 800, height = 600 } = config;
+        
+        if (title && titleEl) {
+          titleEl.textContent = 'Launching ' + title;
+        }
+
+        updateProgress(40, 'Initializing BoxedWine virtual machine...', 'Configuring Wine rootfs & Win32 environment');
+
+        const params = [
+          'root=/fullWine1.7.55-v8.zip',
+          'resolution=' + width + 'x' + height,
+          'renderer=gdi',
+          'sound=true'
+        ];
+
+        if (program) {
+          params.push('p=' + encodeURIComponent(program));
+        }
+
+        let payloadData = null;
+        if (appPayloadBuffer) {
+          payloadData = appPayloadBuffer;
+        } else if (appPayloadBase64) {
+          payloadData = appPayloadBase64;
+          params.push('app-payload=' + appPayloadBase64);
+        }
+
+        window.BoxedWineConfig = {
+          locateRootBaseUrl: '/emulators/boxedwine',
+          locateAppBaseUrl: '/games/winxp',
+          locateOverlayBaseUrl: '/emulators/boxedwine',
+          isRunningInline: true,
+          isRunning: false,
+          storageMode: 'MEMORY',
+          appPayload: payloadData,
+          Program: program || '',
+          urlParams: params.join('&'),
+          onProgress: function (pct, detail, sub) {
+            updateProgress(pct, detail, sub);
+          },
+          consoleLog: function (msg) {
+            console.log('[BoxedWine Log]', msg);
+            if (logEl) logEl.textContent = msg;
+            if (typeof msg === 'string') {
+              if (msg.includes('running initial setup')) {
+                updateProgress(65, 'Wine environment loaded', 'Mounting filesystems...');
+              } else if (msg.includes('Emulator params')) {
+                updateProgress(90, 'Starting ' + (program || 'application') + '...', 'Executing x86 CPU...');
+              }
+            }
+          }
+        };
+
+        updateProgress(55, 'Loading BoxedWine WebAssembly core...', 'Starting x86 CPU emulator & Wine');
+
+        // Dynamically load boxedwine.js and invoke BoxedWineShell
+        const script = document.createElement('script');
+        script.src = '/emulators/boxedwine/boxedwine.js';
+        script.onload = () => {
+          updateProgress(85, 'BoxedWine core loaded', 'Executing Win32 binary...');
+          try {
+            window.BoxedWineShell(() => {
+              updateProgress(95, 'Starting application...', 'Win32 application initializing');
+              let dismissed = false;
+              const onRenderReady = () => {
+                if (dismissed) return;
+                dismissed = true;
+                updateProgress(100, 'Game running!', 'Win32 application active');
+                setTimeout(hideLoader, 350);
+              };
+              window.addEventListener('boxedwine-active', onRenderReady, { once: true });
+              const frameInterval = setInterval(() => {
+                if (window.Browser && window.Browser.mainLoop && window.Browser.mainLoop.currentFrameNumber > 5) {
+                  clearInterval(frameInterval);
+                  onRenderReady();
+                }
+              }, 100);
+              setTimeout(() => {
+                clearInterval(frameInterval);
+                onRenderReady();
+              }, 4000);
+            });
+          } catch (err) {
+            console.error('[BoxedWine] Shell start error:', err);
+            hideLoader();
+          }
+        };
+        script.onerror = (err) => {
+          console.error('[BoxedWine] Failed to load boxedwine.js:', err);
+          if (subEl) subEl.textContent = 'Failed to load BoxedWine runtime.';
+        };
+        document.body.appendChild(script);
+      }
+
+      // Handle query parameters
+      const urlParams = new URLSearchParams(window.location.search);
+      const appUrl = urlParams.get('app');
+      const progParam = urlParams.get('p') || '';
+      const gameTitle = urlParams.get('title') || progParam || 'Windows XP Game';
+
+      let hasBooted = false;
+      let standbyTimer = null;
+
+      // Listen for postMessage from parent window (e.g. for uploaded games or direct launches)
+      window.addEventListener('message', async (event) => {
+        if (!event.data) return;
+        const { type, buffer, payload, program, title, width, height } = event.data;
+        if (type === 'LAUNCH_GAME') {
+          if (standbyTimer) {
+            clearTimeout(standbyTimer);
+            standbyTimer = null;
+          }
+          if (hasBooted) {
+            console.warn('[BoxedWine] Already booted, ignoring duplicate LAUNCH_GAME');
+            return;
+          }
+          hasBooted = true;
+          try {
+            window.parent.postMessage({ type: 'BOXEDWINE_GAME_ACCEPTED' }, '*');
+          } catch (e) {}
+          await bootWithConfig({
+            appPayloadBuffer: buffer,
+            appPayloadBase64: payload,
+            program: program,
+            title: title || 'Custom Win32 App',
+            width: width || 800,
+            height: height || 600
+          });
+        } else if (type === 'SIMULATE_KEY') {
+          const { eventType, key, code, keyCode } = event.data;
+          window.simulateKeyEvent(eventType, key, code, keyCode);
+        } else if (type === 'SIMULATE_CLICK') {
+          const { button, doubleClick, x, y } = event.data;
+          window.simulateClick(button, doubleClick, x, y);
+        } else if (type === 'SET_RIGHT_CLICK_MODE') {
+          window.setRightClickMode(event.data.enabled);
+        } else if (type === 'TOGGLE_RIGHT_CLICK_MODE') {
+          window.setRightClickMode(!isRightClickMode);
+        } else if (type === 'REQUEST_FULLSCREEN') {
+          document.documentElement.requestFullscreen?.().catch(() => {});
+        }
+      });
+
+      // Announce readiness to parent frame
+      try {
+        window.parent.postMessage({ type: 'BOXEDWINE_READY_FOR_GAME' }, '*');
+      } catch (e) {}
+
+      // If launched via URL query parameter
+      if (appUrl && !hasBooted) {
+        hasBooted = true;
+        updateProgress(15, 'Downloading ' + gameTitle + '...', 'Connecting to repository');
+        fetch(appUrl)
+          .then((res) => {
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            return res.arrayBuffer();
+          })
+          .then((buf) => {
+            updateProgress(35, 'Mounting game package...', 'Configuring Win32 environment');
+            bootWithConfig({
+              appPayloadBuffer: buf,
+              program: progParam,
+              title: gameTitle
+            });
+          })
+          .catch((err) => {
+            console.error('[BoxedWine] Game fetch error:', err);
+            // Fallback boot with no app payload (e.g. Explorer)
+            bootWithConfig({
+              program: progParam,
+              title: gameTitle
+            });
+          });
+      } else if (!hasBooted && progParam) {
+        hasBooted = true;
+        bootWithConfig({
+          program: progParam,
+          title: gameTitle
+        });
+      } else if (!hasBooted) {
+        // Standby mode: Wait for parent frame to post LAUNCH_GAME payload
+        updateProgress(25, 'Waiting for game binary...', 'Standby mode ready for upload');
+        standbyTimer = setTimeout(() => {
+          if (!hasBooted) {
+            hasBooted = true;
+            bootWithConfig({
+              title: 'Windows XP Luna Desktop'
+            });
+          }
+        }, 4000);
+      }
+    })();
+  </script>
+</body>
+</html>

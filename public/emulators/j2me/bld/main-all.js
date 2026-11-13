@@ -1083,6 +1083,12 @@ Native["org/mozilla/internal/Sys.stopProfile.()V"] = function(addr) {
 };
 function load(file, responseType) {
   var progressBar = document.getElementById('download-bar');
+  try {
+    if (typeof window !== 'undefined' && window.parent && window.parent.__uploadedJarData && (file.indexOf('blob:') === 0 || file.indexOf('uploaded') !== -1)) {
+      if (progressBar) progressBar.value = 100;
+      return Promise.resolve(window.parent.__uploadedJarData.slice ? window.parent.__uploadedJarData.slice(0) : window.parent.__uploadedJarData);
+    }
+  } catch(e) {}
   if (typeof fetch === 'function' && (file.indexOf('://') !== -1 || file.indexOf('blob:') === 0 || file.indexOf('data:') === 0)) {
     return fetch(file).then(function(res) {
       if (!res.ok) {
@@ -1536,14 +1542,28 @@ if (typeof module === "object") {
         var a = MIDP.manifest['MIDlet-1'] || MIDP.manifest['midlet-1'] || MIDP.manifest['Midlet-1'];
         if (!a) {
           for (var k in MIDP.manifest) {
-            if (k && k.toLowerCase() === 'midlet-1') {
+            if (k && k.toLowerCase().indexOf('midlet-') === 0 && k.toLowerCase() !== 'midlet-name' && k.toLowerCase() !== 'midlet-version' && k.toLowerCase() !== 'midlet-vendor') {
               a = MIDP.manifest[k];
               break;
             }
           }
         }
+        if (!a) {
+          a = MIDP.manifest['Main-Class'] || MIDP.manifest['main-class'] || MIDP.manifest['Main-class'];
+        }
+        if (!a && zip && zip.directory) {
+          for (var f in zip.directory) {
+            if (f.endsWith('.class') && !f.includes('$')) {
+              var className = f.replace(/\.class$/, '').replace(/\//g, '.');
+              if (className.toLowerCase().includes('midlet') || className.toLowerCase().includes('game') || !className.includes('.')) {
+                a = className;
+                break;
+              }
+            }
+          }
+        }
         if (a) {
-          a = a.substr(a.lastIndexOf(',') + 1).trim();
+          a = a.substr(a.lastIndexOf(',') + 1).replace(/["']/g, '').trim();
           config.midletClassName = a;
           console.log("load main class :", config.midletClassName);
         }
@@ -8401,10 +8421,27 @@ var currentlyFocusedTextEditor;
       return;
     }
     var ctx = $.ctx;
-    window.requestAnimationFrame(function() {
+    var now = performance.now();
+    var speedMultiplier = (window.parent && window.parent.__emulatorSpeed) || window.__emulatorSpeed || 1.0;
+    var targetFps = (window.parent && window.parent.__j2meTargetFps) || window.__j2meTargetFps || 30;
+    var targetInterval = (1000 / targetFps) / speedMultiplier;
+    var lastTime = window.__lastJ2meRefreshTime || 0;
+    var elapsed = now - lastTime;
+    var remaining = targetInterval - elapsed;
+
+    var doDraw = function() {
+      window.__lastJ2meRefreshTime = performance.now();
       MIDP.deviceContext.drawImage(offscreenCanvas, x1, y1, width, height, x1, y1, width, height); 
       J2ME.Scheduler.enqueue(ctx);
-    });
+    };
+
+    if (remaining > 3) {
+      setTimeout(function() {
+        window.requestAnimationFrame(doDraw);
+      }, remaining - 2);
+    } else {
+      window.requestAnimationFrame(doDraw);
+    }
     $.pause(refreshStr);
     $.nativeBailout(J2ME.Kind.Void);
   };
