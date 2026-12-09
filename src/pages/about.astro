@@ -6,6 +6,7 @@ import UploadModal from '../components/UploadModal.astro';
 import PlayerModal from '../components/PlayerModal.astro';
 import ControlsModal from '../components/ControlsModal.astro';
 import ToastNotification from '../components/ToastNotification.astro';
+import allGames from '../data/index';
 
 // System Architecture Details
 const architectures = [
@@ -298,7 +299,7 @@ const faqs = [
 						Rediscover Retro Classics in Full Glory
 					</h2>
 					<p class="text-[13px] sm:text-[14px] text-[#999999] leading-[1.6]">
-						Explore all 20 curated shareware titles across PS1, MS-DOS, Java, and Windows, or drop your own backup ROMs.
+						Explore all {allGames.length} curated classics across MS-DOS, Windows XP, Java J2ME, Windows 95, and PlayStation 1, or drop your own backup ROMs.
 					</p>
 
 					<div class="pt-3 flex flex-col sm:flex-row items-center justify-center gap-3">

@@ -22,6 +22,8 @@
   --radius-large-cards: 16px;
   --radius-modals: 24px;
   --radius-pills: 100px;
+
+  --breakpoint-xs: 30rem;
 }
 
 :root {
@@ -33,47 +35,49 @@
   border-color: rgba(255, 255, 255, 0.1);
 }
 
-/* Modern Retro Game Button Styling (Real clickable buttons, no white stroke wireframes) */
-.hud-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 6px 12px;
-  border-radius: 7px;
-  background-color: #262626;
-  border: 1px solid rgba(255, 255, 255, 0.12) !important;
-  color: #e5e7eb;
-  font-size: 11px;
-  font-weight: 600;
-  cursor: pointer;
-  user-select: none;
-  touch-action: manipulation;
-  transition: all 0.12s ease;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.4);
-}
-.hud-btn:hover {
-  background-color: #333333;
-  color: #ffffff;
-  border-color: rgba(255, 255, 255, 0.25) !important;
-}
-.hud-btn:active {
-  transform: translateY(1px);
-  background-color: #1a1a1a;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
-}
-.hud-btn-primary {
-  background-color: #0075ff !important;
-  border-color: #3b82f6 !important;
-  color: #ffffff !important;
-  box-shadow: 0 2px 8px rgba(0, 117, 255, 0.35);
-}
-.hud-btn-primary:hover {
-  background-color: #1a85ff !important;
-  border-color: #60a5fa !important;
-}
-.hud-btn-primary:active {
-  background-color: #0060df !important;
+@layer components {
+  /* Modern Retro Game Button Styling (Real clickable buttons, no white stroke wireframes) */
+  .hud-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 7px;
+    background-color: #262626;
+    border: 1px solid rgba(255, 255, 255, 0.12) !important;
+    color: #e5e7eb;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    user-select: none;
+    touch-action: manipulation;
+    transition: all 0.12s ease;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.4);
+  }
+  .hud-btn:hover {
+    background-color: #333333;
+    color: #ffffff;
+    border-color: rgba(255, 255, 255, 0.25) !important;
+  }
+  .hud-btn:active {
+    transform: translateY(1px);
+    background-color: #1a1a1a;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+  }
+  .hud-btn-primary {
+    background-color: #0075ff !important;
+    border-color: #3b82f6 !important;
+    color: #ffffff !important;
+    box-shadow: 0 2px 8px rgba(0, 117, 255, 0.35);
+  }
+  .hud-btn-primary:hover {
+    background-color: #1a85ff !important;
+    border-color: #60a5fa !important;
+  }
+  .hud-btn-primary:active {
+    background-color: #0060df !important;
+  }
 }
 
 body {
@@ -217,6 +221,46 @@ body {
   background-size: 100% 3px, 6px 100%;
   pointer-events: none;
   z-index: 25;
+}
+
+/* Authentic Green Phosphor CRT Shader Mode */
+.crt-phosphor {
+  position: relative;
+}
+.crt-phosphor canvas,
+.crt-phosphor iframe {
+  filter: sepia(100%) hue-rotate(78deg) saturate(2.8) contrast(1.15) brightness(0.95) !important;
+}
+.crt-phosphor::after {
+  content: " ";
+  display: block;
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(rgba(0, 24, 8, 0) 50%, rgba(0, 14, 4, 0.42) 50%),
+    radial-gradient(circle at center, rgba(34, 197, 94, 0.08) 0%, rgba(0, 0, 0, 0.45) 100%);
+  background-size: 100% 3px, 100% 100%;
+  pointer-events: none;
+  z-index: 25;
+}
+
+/* Favorite Heart Active Styling */
+.fav-toggle-btn.is-favorited {
+  color: #f43f5e !important;
+  border-color: rgba(244, 63, 94, 0.45) !important;
+  background-color: rgba(244, 63, 94, 0.16) !important;
+}
+.fav-toggle-btn.is-favorited svg {
+  fill: #f43f5e !important;
+  stroke: #f43f5e !important;
+}
+
+/* Recording Button Active Styling */
+.hud-btn-recording {
+  background-color: #dc2626 !important;
+  border-color: #f87171 !important;
+  color: #ffffff !important;
+  box-shadow: 0 0 12px rgba(220, 38, 38, 0.55);
 }
 
 /* DOSBox WebAssembly Viewport & DOS.ZONE Player UI */
@@ -568,21 +612,23 @@ body {
   transition: all 0.08s ease !important;
 }
 
-.winxp-dock-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  padding: 5px 10px;
-  border-radius: 8px;
-  background-color: #262626;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  color: #ffffff;
-  font-size: 11px;
-  font-weight: 600;
-  cursor: pointer;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.4);
-  white-space: nowrap;
+@layer components {
+  .winxp-dock-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 5px 10px;
+    border-radius: 8px;
+    background-color: #262626;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.4);
+    white-space: nowrap;
+  }
 }
 
 .winxp-dock-btn:hover {

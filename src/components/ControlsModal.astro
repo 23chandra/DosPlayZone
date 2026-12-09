@@ -34,9 +34,97 @@
     </div>
 
     <!-- Tab 1: Keymap & Gamepad -->
-    <div id="tab-keymap" class="config-tab-content space-y-3 overflow-y-auto pr-1">
+    <div id="tab-keymap" class="config-tab-content space-y-3.5 overflow-y-auto pr-1">
+      <!-- Interactive Custom Key Remapper -->
+      <div class="p-3 sm:p-4 rounded-[10px] bg-[#292929] border border-[#0075ff]/40 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h4 class="text-[13px] sm:text-[14px] font-semibold text-[#ffffff] flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-[#0075ff]"></span>
+              Custom Key Remapper
+            </h4>
+            <p class="text-[11px] text-[#999999] mt-0.5">Click any key button below, then press a new key on your keyboard.</p>
+          </div>
+          <button
+            type="button"
+            id="reset-keybindings-btn"
+            class="px-2.5 py-1 rounded-[6px] bg-[#212121] hover:bg-[#333333] text-[11px] font-medium text-[#cccccc] hover:text-[#ffffff] border border-white/10 transition-colors cursor-pointer shrink-0"
+          >
+            Reset Defaults
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <!-- MS-DOS Bindings -->
+          <div class="p-2.5 rounded-[8px] bg-[#212121] border border-white/10 space-y-1.5">
+            <span class="text-[10px] font-semibold text-[#0075ff] uppercase tracking-wider block mb-1">MS-DOS Core</span>
+            {[
+              { action: 'up', label: 'Move Up' },
+              { action: 'down', label: 'Move Down' },
+              { action: 'left', label: 'Move Left' },
+              { action: 'right', label: 'Move Right' },
+              { action: 'fire', label: 'Fire / Action' },
+              { action: 'use', label: 'Use / Jump' },
+              { action: 'strafe', label: 'Strafe / Alt' },
+            ].map((row) => (
+              <div class="flex items-center justify-between text-[11.5px] py-0.5">
+                <span class="text-[#cccccc]">{row.label}</span>
+                <button
+                  type="button"
+                  class="remap-key-btn min-w-[76px] px-2 py-1 rounded-[5px] bg-[#141414] hover:bg-[#333333] text-[#ffffff] font-mono text-[11px] border border-white/10 transition-colors cursor-pointer text-center"
+                  data-system="dos"
+                  data-action={row.action}
+                >
+                  ...
+                </button>
+              </div>
+            ))}
+          </div>
+
+          <!-- Java J2ME Bindings -->
+          <div class="p-2.5 rounded-[8px] bg-[#212121] border border-white/10 space-y-1.5">
+            <span class="text-[10px] font-semibold text-emerald-400 uppercase tracking-wider block mb-1">Java J2ME Nokia</span>
+            {[
+              { action: 'up', label: 'D-Pad Up' },
+              { action: 'down', label: 'D-Pad Down' },
+              { action: 'left', label: 'D-Pad Left' },
+              { action: 'right', label: 'D-Pad Right' },
+              { action: 'fire', label: 'Center OK / Fire' },
+              { action: 'lsk', label: 'Left Soft Key (LSK)' },
+              { action: 'rsk', label: 'Right Soft Key (RSK)' },
+            ].map((row) => (
+              <div class="flex items-center justify-between text-[11.5px] py-0.5">
+                <span class="text-[#cccccc]">{row.label}</span>
+                <button
+                  type="button"
+                  class="remap-key-btn min-w-[76px] px-2 py-1 rounded-[5px] bg-[#141414] hover:bg-[#333333] text-[#ffffff] font-mono text-[11px] border border-white/10 transition-colors cursor-pointer text-center"
+                  data-system="java"
+                  data-action={row.action}
+                >
+                  ...
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <!-- Live USB / Bluetooth Gamepad Tester -->
+      <div class="p-3 sm:p-4 rounded-[10px] bg-[#292929] border border-white/10 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <h4 class="text-[13px] sm:text-[14px] font-semibold text-[#ffffff] flex items-center gap-2">
+            <span id="gamepad-status-dot" class="w-2 h-2 rounded-full bg-[#737373]"></span>
+            Live Gamepad Tester
+          </h4>
+          <span id="gamepad-status-label" class="text-[11px] font-mono text-[#999999]">No controller detected</span>
+        </div>
+        <div id="gamepad-tester-body" class="p-2.5 rounded-[8px] bg-[#212121] border border-white/10 text-[11.5px] text-[#999999]">
+          Connect any Xbox, PlayStation, or USB/Bluetooth gamepad and press any button to test live input mapping.
+        </div>
+      </div>
+
       <!-- Windows XP (Win32) Controls Guide -->
-      <div class="p-3 sm:p-3.5 rounded-[10px] bg-[#292929] border border-[#0075ff]/40">
+      <div class="p-3 sm:p-3.5 rounded-[10px] bg-[#292929] border border-white/10">
         <div class="flex items-center justify-between mb-2">
           <h4 class="text-[13px] sm:text-[14px] font-semibold text-[#ffffff] flex items-center gap-2">
             <span class="w-2 h-2 rounded-full bg-[#0075ff]"></span>
@@ -198,21 +286,45 @@
     </div>
 
     <!-- Tab 3: Saves & Storage -->
-    <div id="tab-storage" class="config-tab-content hidden space-y-3 overflow-y-auto pr-1">
-      <div class="p-3 sm:p-3.5 rounded-[10px] bg-[#292929] border border-white/10">
+    <div id="tab-storage" class="config-tab-content hidden space-y-3.5 overflow-y-auto pr-1">
+      <!-- Save State Manager (IndexedDB Slots with Thumbnails) -->
+      <div class="p-3 sm:p-4 rounded-[10px] bg-[#292929] border border-white/10 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <div>
+            <h4 class="text-[13px] sm:text-[14px] font-semibold text-[#ffffff]">Saved Game Slots</h4>
+            <p class="text-[11px] text-[#999999]">Snapshots created via Quick Save (F6 / Save button) appear here.</p>
+          </div>
+          <span id="save-slots-count" class="text-[11px] font-mono px-2 py-0.5 rounded bg-[#212121] text-[#0075ff] border border-white/10">0 slots</span>
+        </div>
+
+        <div id="save-slots-list" class="space-y-2 max-h-56 overflow-y-auto pr-1">
+          <div class="p-4 rounded-[8px] bg-[#212121] border border-white/5 text-center text-[12px] text-[#737373]">
+            No save states captured yet. Launch a game and click Save (F6) to create your first slot.
+          </div>
+        </div>
+      </div>
+
+      <!-- Backup Export / Import & Clear -->
+      <div class="p-3 sm:p-4 rounded-[10px] bg-[#292929] border border-white/10">
         <div class="flex items-center justify-between mb-1.5">
-          <h4 class="text-[13px] sm:text-[14px] font-semibold text-[#ffffff]">Browser Storage</h4>
-          <span class="text-[12px] text-[#ffffff] font-medium">IndexedDB</span>
+          <h4 class="text-[13px] sm:text-[14px] font-semibold text-[#ffffff]">Backup & Browser Storage</h4>
+          <span class="text-[11px] text-[#0075ff] font-mono">IndexedDB + Local</span>
         </div>
         <p class="text-[12px] text-[#999999] leading-[1.4] mb-3">
-          Game save states, memory cards, and configuration remain stored in your browser storage.
+          Export your favorites, recent history, custom keybindings, and save slots into a portable .zip archive, or restore an earlier backup.
         </p>
-        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-          <button id="export-all-saves-btn" class="px-3.5 py-1.5 rounded-[7px] bg-[#212121] hover:bg-[#333333] text-[12px] font-medium text-[#ffffff] border border-white/10 transition-colors cursor-pointer text-center">
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" id="export-all-saves-btn" class="px-3.5 py-2 rounded-[7px] bg-[#0075ff] hover:brightness-110 text-[12px] font-medium text-[#ffffff] transition-all cursor-pointer">
             Export Saves (.zip)
           </button>
-          <button id="clear-cache-btn" class="px-3.5 py-1.5 rounded-[7px] bg-[#212121] hover:bg-[#333333] text-[12px] font-medium text-[#999999] hover:text-[#ffffff] border border-white/10 transition-colors cursor-pointer text-center">
-            Clear Cache
+
+          <input type="file" id="import-saves-input" class="hidden" accept=".zip,.json" />
+          <button type="button" id="import-all-saves-btn" class="px-3.5 py-2 rounded-[7px] bg-[#212121] hover:bg-[#333333] text-[12px] font-medium text-[#ffffff] border border-white/10 transition-colors cursor-pointer">
+            Import Saves (.zip)
+          </button>
+
+          <button type="button" id="clear-cache-btn" data-confirm-armed="false" class="px-3.5 py-2 rounded-[7px] bg-[#212121] hover:bg-red-950/60 text-[12px] font-medium text-[#999999] hover:text-red-300 border border-white/10 hover:border-red-500/40 transition-colors cursor-pointer ml-auto">
+            Clear All Data
           </button>
         </div>
       </div>

@@ -9829,7 +9829,8 @@ Native["com/nokia/mid/ui/DirectGraphicsImp.drawImage.(Ljavax/microedition/lcdui/
       }
     }
     
-    var menu = document.getElementById("sidebar").querySelector("nav ul");
+    var sidebarEl = document.getElementById("sidebar");
+    var menu = sidebarEl ? sidebarEl.querySelector("nav ul") : null;
     var okCommand = null;
     var backCommand = null;
     var isSidebarEmpty = true;
@@ -9839,34 +9840,41 @@ Native["com/nokia/mid/ui/DirectGraphicsImp.drawImage.(Ljavax/microedition/lcdui/
       var filedstring = i32[command._address + field.byteOffset >> 2];
       var text = J2ME.fromStringAddr(filedstring);
       console.log(text);
-      var li = document.createElement("li"); 
-      var a = document.createElement("a");
-      a.textContent = text;
-      li.appendChild(a);
-      li.onclick = function(e) {
-        e.preventDefault();
-        window.location.hash = "";
-        sendEvent(command);
-      };
-      menu.appendChild(li);
+      if (menu) {
+        var li = document.createElement("li"); 
+        var a = document.createElement("a");
+        a.textContent = text;
+        li.appendChild(a);
+        li.onclick = function(e) {
+          e.preventDefault();
+          window.location.hash = "";
+          sendEvent(command);
+        };
+        menu.appendChild(li);
+      }
       isSidebarEmpty = false;
     });
     var header = document.getElementById("header");
-    header.style.display = "block";
-    document.getElementById("header-drawer-button").style.display = isSidebarEmpty ? "none" : "block";
+    if (header) header.style.display = "block";
+    var drawerBtn = document.getElementById("header-drawer-button");
+    if (drawerBtn) drawerBtn.style.display = isSidebarEmpty ? "none" : "block";
     var headerBtn = document.getElementById("header-ok-button");
-    if (okCommand) {
-      headerBtn.style.display = "block";
-      headerBtn.onclick = sendEvent.bind(headerBtn, okCommand);
-    } else {
-      headerBtn.style.display = "none";
+    if (headerBtn) {
+      if (okCommand) {
+        headerBtn.style.display = "block";
+        headerBtn.onclick = sendEvent.bind(headerBtn, okCommand);
+      } else {
+        headerBtn.style.display = "none";
+      }
     }
     var backBtn = document.getElementById("back-button");
-    if (backCommand) {
-      backBtn.style.display = "block";
-      backBtn.onclick = sendEvent.bind(backBtn, backCommand);
-    } else {
-      backBtn.style.display = "none";
+    if (backBtn) {
+      if (backCommand) {
+        backBtn.style.display = "block";
+        backBtn.onclick = sendEvent.bind(backBtn, backCommand);
+      } else {
+        backBtn.style.display = "none";
+      }
     }
 
     return nextMidpDisplayableId++;

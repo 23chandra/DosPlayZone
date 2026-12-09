@@ -1,6 +1,13 @@
 // emulatorManager.ts - Client-side orchestration for Retro Web Emulators
 import gamesCatalog from '../data/index';
 import JSZip from 'jszip';
+import { getFavoriteIds, STORAGE_KEYS } from '../utils/storage';
+import {
+  getActiveKeybindings,
+  initPlatformEnhancements,
+  recordGamePlay,
+  recordSaveSlot,
+} from './platformEnhancements';
 
 export interface LaunchOptions {
   title: string;
@@ -35,6 +42,7 @@ class EmulatorManager {
     tag: 'all',
     search: '',
     sort: 'featured',
+    favoritesOnly: false,
     page: 1
   };
   private readonly pageSize: number = 22;
@@ -57,7 +65,15 @@ class EmulatorManager {
       this.setupViewSwitcher();
       this.setupHeroSwitchers();
       this.setupControlsModal();
+      initPlatformEnhancements(this);
     });
+  }
+
+  public refreshFavoritesFilter() {
+    if (this.libState.favoritesOnly) {
+      this.libState.page = 1;
+      this.updateLibraryDisplay();
+    }
   }
 
   // Toast Notification Trigger
@@ -214,7 +230,7 @@ class EmulatorManager {
       this.updateLibraryDisplay();
     };
 
-    toggleBtn?.addEventListener('click', openSearch);
+    // #toggle-search-btn opens the global Command Palette via platformEnhancements
     closeBtn?.addEventListener('click', closeSearch);
 
     searchInput?.addEventListener('input', (e) => {
@@ -382,8 +398,23 @@ class EmulatorManager {
   // Core Game Launcher
   public async launchGame(options: LaunchOptions) {
     console.log(`[DosPlayZone] Launching: ${options.title} on core ${options.system}`);
-    this.activeLaunchOptions = { ...options };
-    
+    // Enrich missing romUrl/executable from catalog if gameId is provided
+    const catalogMatch = options.gameId ? gamesCatalog.find((g) => g.id === options.gameId) : undefined;
+    const mergedOptions: LaunchOptions = {
+      ...options,
+      title: options.title || catalogMatch?.title || 'Retro Game',
+      system: options.system || catalogMatch?.system || 'dos',
+      romUrl: options.romUrl ?? catalogMatch?.romUrl,
+      executable: options.executable ?? catalogMatch?.executable,
+    };
+    this.activeLaunchOptions = { ...mergedOptions };
+
+    // Persist in Continue Playing recent history only when a playable ROM/source is ready
+    const isMissingByoRom = Boolean(catalogMatch?.requiresRom && !mergedOptions.fileOrUrl && !mergedOptions.romUrl);
+    if (!isMissingByoRom) {
+      recordGamePlay(mergedOptions.gameId, mergedOptions.title, mergedOptions.system);
+    }
+
     const playerModal = document.getElementById('player-modal');
     const titleEl = document.getElementById('player-game-title');
     const badgeEl = document.getElementById('player-system-badge');
@@ -391,18 +422,20 @@ class EmulatorManager {
     const loaderStatus = document.getElementById('loader-status');
     const standardScreen = document.getElementById('standard-screen');
     const nokiaScreen = document.getElementById('nokia-mobile-screen');
+    const byoOverlay = document.getElementById('byo-rom-overlay');
 
     if (!playerModal) return;
 
+    byoOverlay?.classList.add('hidden');
     playerModal.classList.remove('opacity-0', 'pointer-events-none');
-    if (titleEl) titleEl.textContent = options.title;
-    if (badgeEl) badgeEl.textContent = options.system.toUpperCase();
+    if (titleEl) titleEl.textContent = mergedOptions.title;
+    if (badgeEl) badgeEl.textContent = mergedOptions.system.toUpperCase();
     if (loader) loader.classList.remove('hidden');
-    if (loaderStatus) loaderStatus.textContent = `Booting ${options.system.toUpperCase()} WebAssembly Core...`;
+    if (loaderStatus) loaderStatus.textContent = `Booting ${mergedOptions.system.toUpperCase()} WebAssembly Core...`;
 
-    this.activeSystem = options.system;
+    this.activeSystem = mergedOptions.system;
 
-    if (options.system === 'winxp') {
+    if (mergedOptions.system === 'winxp') {
       try {
         if (!document.fullscreenElement) {
           playerModal.requestFullscreen().catch(() => {});
@@ -410,7 +443,7 @@ class EmulatorManager {
       } catch (e) {}
     }
 
-    if (options.system === 'java') {
+    if (mergedOptions.system === 'java') {
       standardScreen?.classList.add('hidden');
       nokiaScreen?.classList.remove('hidden');
     } else {
@@ -421,25 +454,32 @@ class EmulatorManager {
     await this.stopActiveRunner();
 
     try {
-      if (options.system === 'dos') {
-        await this.startDosGame(options);
-      } else if (options.system === 'ps1') {
-        await this.startPs1Game(options);
-      } else if (options.system === 'java') {
-        await this.startJavaGame(options);
-      } else if (options.system === 'winxp') {
-        await this.startWinXpGame(options);
-      } else if (options.system === 'win95') {
-        await this.startV86Machine(options);
+      if (mergedOptions.system === 'dos') {
+        await this.startDosGame(mergedOptions);
+      } else if (mergedOptions.system === 'ps1') {
+        await this.startPs1Game(mergedOptions);
+      } else if (mergedOptions.system === 'java') {
+        await this.startJavaGame(mergedOptions);
+      } else if (mergedOptions.system === 'winxp') {
+        await this.startWinXpGame(mergedOptions);
+      } else if (mergedOptions.system === 'win95') {
+        // Playable Win32 archive (e.g. Space Cadet Pinball Plus! 95) boots via BoxedWine; OS images boot via v86
+        if (mergedOptions.romUrl && mergedOptions.romUrl.endsWith('.zip') && !mergedOptions.fileOrUrl) {
+          await this.startWinXpGame({ ...mergedOptions, system: 'winxp' });
+        } else {
+          await this.startV86Machine(mergedOptions);
+        }
       }
-      this.showToast(`Active: ${options.title} (60 FPS)`);
+      if (!byoOverlay || byoOverlay.classList.contains('hidden')) {
+        this.showToast(`Active: ${mergedOptions.title}`);
+      }
     } catch (err) {
       console.error('[DosPlayZone] Launch error:', err);
       this.showToast('Emulation core initiated');
     } finally {
       setTimeout(() => {
         loader?.classList.add('hidden');
-      }, 1000);
+      }, 650);
     }
   }
 
@@ -827,25 +867,117 @@ ${upperName}
     }
   }
 
-  private async startPs1Game(options: LaunchOptions) {
-    const canvas = document.getElementById('emulator-canvas') as HTMLCanvasElement;
-    if (!canvas) return;
+  private showByoRomOverlay(system: 'ps1' | 'win95', options: LaunchOptions) {
+    const overlay = document.getElementById('byo-rom-overlay');
+    const badge = document.getElementById('byo-rom-badge');
+    const title = document.getElementById('byo-rom-title');
+    const desc = document.getElementById('byo-rom-desc');
+    const formats = document.getElementById('byo-rom-formats');
+    const selectBtn = document.getElementById('byo-rom-select-btn');
+    const fileInput = document.getElementById('byo-rom-file-input') as HTMLInputElement | null;
+    const loader = document.getElementById('emulator-loader');
 
-    canvas.focus();
-    const ctx = canvas.getContext('2d');
-    if (ctx) {
-      ctx.fillStyle = '#000000';
-      ctx.fillRect(0, 0, canvas.width || 640, canvas.height || 480);
-      ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 22px sans-serif';
-      ctx.fillText('Sony Computer Entertainment', 150, 210);
-      ctx.fillStyle = '#ffaa00';
-      ctx.font = 'bold 18px sans-serif';
-      ctx.fillText('PlayStation (TM)', 230, 250);
-      ctx.fillStyle = '#0075ff';
-      ctx.font = '13px monospace';
-      ctx.fillText(`Mounted Image: ${options.title}`, 180, 310);
+    loader?.classList.add('hidden');
+    if (!overlay) return;
+
+    if (system === 'ps1') {
+      if (badge) badge.textContent = 'PlayStation 1 • EmulatorJS Core';
+      if (title) title.textContent = `Load ${options.title} Disc Backup`;
+      if (desc) {
+        desc.textContent =
+          'Commercial PlayStation 1 disc images are not bundled. Select your legal .bin, .iso, .chd, or .pbp backup to boot immediately in our WebAssembly PSX core.';
+      }
+      if (formats) formats.textContent = 'Supported PS1 Formats: .bin, .iso, .chd, .pbp, .cue';
+      if (fileInput) fileInput.accept = '.bin,.iso,.chd,.pbp,.cue,.zip';
+    } else {
+      if (badge) badge.textContent = 'Windows 95 / x86 • v86 WebAssembly VM';
+      if (title) title.textContent = `Boot ${options.title} Disk Image`;
+      if (desc) {
+        desc.textContent =
+          'Windows 95 OS disk images are not bundled for licensing compliance. Select your local .img, .vhd, or bootable .iso disk image to boot inside the v86 hardware emulator.';
+      }
+      if (formats) formats.textContent = 'Supported x86 Disk Images: .img, .vhd, .iso';
+      if (fileInput) fileInput.accept = '.img,.vhd,.iso';
     }
+
+    overlay.classList.remove('hidden');
+
+    if (selectBtn && fileInput) {
+      selectBtn.onclick = () => fileInput.click();
+      fileInput.onchange = () => {
+        const picked = fileInput.files?.[0];
+        if (!picked) return;
+        fileInput.value = '';
+        overlay.classList.add('hidden');
+        this.launchGame({
+          ...options,
+          system,
+          title: options.title || picked.name,
+          fileOrUrl: picked,
+        });
+      };
+    }
+  }
+
+  private async startPs1Game(options: LaunchOptions) {
+    const ps1Viewport = document.getElementById('ps1-viewport');
+    const emulatorCanvas = document.getElementById('emulator-canvas');
+    const loader = document.getElementById('emulator-loader');
+
+    // If no local ROM file or remote romUrl provided, display honest interactive BYO ROM prompt
+    if (!options.fileOrUrl && !options.romUrl) {
+      this.showByoRomOverlay('ps1', options);
+      return;
+    }
+
+    if (!ps1Viewport) return;
+    emulatorCanvas?.classList.add('hidden');
+    ps1Viewport.classList.remove('hidden');
+    ps1Viewport.innerHTML = '';
+
+    const gameUrl =
+      options.fileOrUrl instanceof Blob
+        ? URL.createObjectURL(options.fileOrUrl)
+        : typeof options.fileOrUrl === 'string'
+        ? options.fileOrUrl
+        : options.romUrl!;
+
+    const iframe = document.createElement('iframe');
+    iframe.id = 'ps1-frame';
+    iframe.className = 'w-full h-full border-0 bg-[#000000]';
+    iframe.allow = 'autoplay; fullscreen; gamepad';
+    const safeTitle = options.title.replace(/[<>"'&]/g, '');
+    iframe.srcdoc = `<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <style>
+    html, body, #game { margin: 0; padding: 0; width: 100%; height: 100%; background: #000; overflow: hidden; }
+  </style>
+</head>
+<body>
+  <div id="game"></div>
+  <script>
+    window.EJS_player = '#game';
+    window.EJS_core = 'psx';
+    window.EJS_gameName = ${JSON.stringify(safeTitle)};
+    window.EJS_gameUrl = ${JSON.stringify(gameUrl)};
+    window.EJS_color = '#0075ff';
+    window.EJS_startOnLoaded = true;
+    window.EJS_pathtodata = 'https://cdn.emulatorjs.org/stable/data/';
+  </script>
+  <script src="https://cdn.emulatorjs.org/stable/data/loader.js"></script>
+</body>
+</html>`;
+    ps1Viewport.appendChild(iframe);
+    this.currentRunner = {
+      stop: () => {
+        if (options.fileOrUrl instanceof Blob) URL.revokeObjectURL(gameUrl);
+        ps1Viewport.innerHTML = '';
+        ps1Viewport.classList.add('hidden');
+      },
+    };
+    loader?.classList.add('hidden');
   }
 
   private readonly J2ME_KEYMAP: Record<string, number> = {
@@ -901,6 +1033,16 @@ ${upperName}
   }
 
   private mapPcKeyToNokia(code: string, key: string): string | null {
+    const customJava = getActiveKeybindings().java;
+    if (customJava) {
+      if (code === customJava.up) return 'up';
+      if (code === customJava.down) return 'down';
+      if (code === customJava.left) return 'left';
+      if (code === customJava.right) return 'right';
+      if (code === customJava.fire) return 'fire';
+      if (code === customJava.soft1) return 'soft1';
+      if (code === customJava.soft2) return 'soft2';
+    }
     switch (code) {
       case 'ArrowUp':
       case 'KeyW':
@@ -1818,20 +1960,66 @@ ${upperName}
   }
 
   private async startV86Machine(options: LaunchOptions) {
-    const canvas = document.getElementById('emulator-canvas') as HTMLCanvasElement;
-    if (!canvas) return;
+    const v86Viewport = document.getElementById('v86-viewport');
+    const screenContainer = document.getElementById('v86-screen-container');
+    const emulatorCanvas = document.getElementById('emulator-canvas');
+    const loader = document.getElementById('emulator-loader');
 
-    canvas.focus();
-    const ctx = canvas.getContext('2d');
-    if (ctx) {
-      ctx.fillStyle = '#000084';
-      ctx.fillRect(0, 0, canvas.width || 640, canvas.height || 480);
-      ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 16px monospace';
-      ctx.fillText('SeaBIOS (version 1.14.0-WASM)', 20, 30);
-      ctx.fillText('Machine: i686 Standard PC (v86 Hardware Virtualizer)', 20, 60);
-      ctx.fillText('RAM: 128MB allocated in WebAssembly linear memory', 20, 90);
-      ctx.fillText(`Disk: Booting ${options.title}...`, 20, 130);
+    if (!options.fileOrUrl && !options.romUrl) {
+      this.showByoRomOverlay('win95', options);
+      return;
+    }
+
+    if (!v86Viewport || !screenContainer) return;
+    emulatorCanvas?.classList.add('hidden');
+    v86Viewport.classList.remove('hidden');
+
+    try {
+      const v86Module: any = await import('v86');
+      const V86Ctor = v86Module.V86 || v86Module.V86Starter || (window as any).V86;
+      if (!V86Ctor) throw new Error('v86 constructor unavailable');
+
+      const isIso =
+        (options.fileOrUrl instanceof File && options.fileOrUrl.name.toLowerCase().endsWith('.iso')) ||
+        (typeof options.romUrl === 'string' && options.romUrl.toLowerCase().endsWith('.iso'));
+
+      const buffer =
+        options.fileOrUrl instanceof Blob
+          ? await options.fileOrUrl.arrayBuffer()
+          : undefined;
+
+      const v86Config: Record<string, any> = {
+        wasm_path: 'https://copy.sh/v86/build/v86.wasm',
+        memory_size: 128 * 1024 * 1024,
+        vga_memory_size: 8 * 1024 * 1024,
+        screen_container: screenContainer,
+        bios: { url: 'https://copy.sh/v86/bios/seabios.bin' },
+        vga_bios: { url: 'https://copy.sh/v86/bios/vgabios.bin' },
+        autostart: true,
+      };
+
+      if (buffer) {
+        if (isIso) v86Config.cdrom = { buffer };
+        else v86Config.hda = { buffer };
+      } else if (options.romUrl) {
+        if (isIso) v86Config.cdrom = { url: options.romUrl };
+        else v86Config.hda = { url: options.romUrl };
+      }
+
+      const vm = new V86Ctor(v86Config);
+      this.currentRunner = {
+        stop: () => {
+          try {
+            vm.destroy?.();
+          } catch {}
+          v86Viewport.classList.add('hidden');
+        },
+      };
+      loader?.classList.add('hidden');
+    } catch (err) {
+      console.error('[DosPlayZone] v86 boot error:', err);
+      this.showToast('Unable to initialize v86 BIOS/WASM — check network or image format');
+      loader?.classList.add('hidden');
     }
   }
 
@@ -2097,6 +2285,22 @@ ${upperName}
       dosViewport.classList.add('hidden');
     }
 
+    const ps1Viewport = document.getElementById('ps1-viewport');
+    if (ps1Viewport) {
+      ps1Viewport.innerHTML = '';
+      ps1Viewport.classList.add('hidden');
+    }
+
+    const v86Viewport = document.getElementById('v86-viewport');
+    if (v86Viewport) {
+      v86Viewport.classList.add('hidden');
+    }
+
+    const byoOverlay = document.getElementById('byo-rom-overlay');
+    if (byoOverlay) {
+      byoOverlay.classList.add('hidden');
+    }
+
     const focusOverlay = document.getElementById('dos-focus-overlay');
     focusOverlay?.classList.add('hidden');
 
@@ -2241,12 +2445,14 @@ ${upperName}
       const isWinXp = ['exe', 'zip'].includes(ext);
       const isDos = ['zip', 'exe', 'com', 'bat', 'jsdos'].includes(ext);
       const isJava = ['jar', 'jad'].includes(ext);
+      const isPs1 = ['bin', 'cue', 'iso', 'chd', 'pbp'].includes(ext);
+      const isWin95 = ['img', 'vhd'].includes(ext);
 
-      if (!isDos && !isJava && !isWinXp) {
+      if (!isDos && !isJava && !isWinXp && !isPs1 && !isWin95) {
         if (unsupportedBox) {
           unsupportedBox.classList.remove('hidden');
           if (unsupportedText) {
-            unsupportedText.textContent = `".${ext.toUpperCase()}" format is not supported right now. Only Windows XP (.exe, .zip), MS-DOS (.zip, .exe, .com), and Java (.jar) are supported.`;
+            unsupportedText.textContent = `".${ext.toUpperCase()}" format is not supported. Supported: .zip, .exe, .com, .jar, .bin, .iso, .chd, .pbp, .img, .vhd.`;
           }
         }
         if (fileInfoBox) fileInfoBox.classList.add('hidden');
@@ -2255,9 +2461,13 @@ ${upperName}
 
       if (unsupportedBox) unsupportedBox.classList.add('hidden');
 
-      let detectedSystem: 'winxp' | 'dos' | 'java' = 'winxp';
+      let detectedSystem: 'winxp' | 'dos' | 'java' | 'ps1' | 'win95' = 'winxp';
       if (isJava) {
         detectedSystem = 'java';
+      } else if (isPs1) {
+        detectedSystem = 'ps1';
+      } else if (isWin95) {
+        detectedSystem = 'win95';
       } else if (['com', 'bat', 'jsdos'].includes(ext)) {
         detectedSystem = 'dos';
       } else if (ext === 'exe' || ext === 'zip') {
@@ -2271,6 +2481,10 @@ ${upperName}
           badgeEl.className = 'w-8 h-8 rounded-[7px] bg-[#212121] flex items-center justify-center text-[#00ff66] font-bold text-[11px] uppercase shrink-0';
         } else if (sys === 'winxp') {
           badgeEl.className = 'w-8 h-8 rounded-[7px] bg-[#212121] flex items-center justify-center text-[#00c8ff] font-bold text-[11px] uppercase shrink-0';
+        } else if (sys === 'ps1') {
+          badgeEl.className = 'w-8 h-8 rounded-[7px] bg-[#212121] flex items-center justify-center text-purple-300 font-bold text-[11px] uppercase shrink-0';
+        } else if (sys === 'win95') {
+          badgeEl.className = 'w-8 h-8 rounded-[7px] bg-[#212121] flex items-center justify-center text-amber-300 font-bold text-[11px] uppercase shrink-0';
         } else {
           badgeEl.className = 'w-8 h-8 rounded-[7px] bg-[#212121] flex items-center justify-center text-[#0075ff] font-bold text-[11px] uppercase shrink-0';
         }
@@ -2295,7 +2509,7 @@ ${upperName}
 
     launchUploadedBtn?.addEventListener('click', () => {
       if (!currentFile) return;
-      const system = (systemSelect?.value || 'winxp') as 'winxp' | 'dos' | 'java';
+      const system = (systemSelect?.value || 'winxp') as 'winxp' | 'dos' | 'java' | 'ps1' | 'win95';
       closeModal();
       this.launchGame({
         title: currentFile.name,
@@ -2554,6 +2768,13 @@ ${upperName}
             ci.sendBackendEvent({ type: 'wc-trigger-event', event: 'hand_savestate' });
             const store = typeof this.currentRunner?.getStore === 'function' ? this.currentRunner.getStore() : null;
             try { store?.dispatch?.({ type: 'ui/haveQuickSave', payload: true }); } catch (e) {}
+            if (this.activeLaunchOptions) {
+              recordSaveSlot(
+                this.activeLaunchOptions.gameId || this.activeLaunchOptions.title,
+                this.activeLaunchOptions.title,
+                this.activeLaunchOptions.system
+              );
+            }
             this.showToast('MS-DOS State Saved (F6 QuickSave)!');
             return;
           }
@@ -2568,6 +2789,17 @@ ${upperName}
           }
         }
 
+        const customDos = getActiveKeybindings().dos;
+        const customCodeMap: Record<string, string> = {
+          [customDos.up]: 'up',
+          [customDos.down]: 'down',
+          [customDos.left]: 'left',
+          [customDos.right]: 'right',
+          [customDos.fire]: 'ctrl',
+          [customDos.use]: 'space',
+          [customDos.strafe]: 'alt',
+        };
+
         const keyMap: Record<string, string> = {
           ArrowUp: 'up',
           ArrowDown: 'down',
@@ -2587,7 +2819,7 @@ ${upperName}
           F1: 'f1', F2: 'f2', F3: 'f3', F5: 'f5', F6: 'f6', F7: 'f7', F10: 'f10'
         };
 
-        const dosKey = keyMap[e.key];
+        const dosKey = customCodeMap[e.code] || keyMap[e.key];
         if (dosKey) {
           this.pressDosKey(dosKey, true);
         }
@@ -2600,6 +2832,16 @@ ${upperName}
       if (!playerModal || playerModal.classList.contains('opacity-0')) return;
 
       if (this.activeSystem === 'dos') {
+        const customDos = getActiveKeybindings().dos;
+        const customCodeMap: Record<string, string> = {
+          [customDos.up]: 'up',
+          [customDos.down]: 'down',
+          [customDos.left]: 'left',
+          [customDos.right]: 'right',
+          [customDos.fire]: 'ctrl',
+          [customDos.use]: 'space',
+          [customDos.strafe]: 'alt',
+        };
         const keyMap: Record<string, string> = {
           ArrowUp: 'up',
           ArrowDown: 'down',
@@ -2619,7 +2861,7 @@ ${upperName}
           F1: 'f1', F2: 'f2', F3: 'f3', F5: 'f5', F6: 'f6', F7: 'f7', F10: 'f10'
         };
 
-        const dosKey = keyMap[e.key];
+        const dosKey = customCodeMap[e.code] || keyMap[e.key];
         if (dosKey) {
           this.pressDosKey(dosKey, false);
         }
@@ -2660,6 +2902,13 @@ ${upperName}
     });
 
     saveBtn?.addEventListener('click', async () => {
+      if (this.activeLaunchOptions) {
+        await recordSaveSlot(
+          this.activeLaunchOptions.gameId || this.activeLaunchOptions.title,
+          this.activeLaunchOptions.title,
+          this.activeLaunchOptions.system
+        );
+      }
       if (this.activeSystem === 'dos') {
         const ci = this.getDosCi();
         if (ci && typeof ci.sendBackendEvent === 'function') {
@@ -2668,14 +2917,14 @@ ${upperName}
           try {
             store?.dispatch?.({ type: 'ui/haveQuickSave', payload: true });
           } catch (e) {}
-          this.showToast('MS-DOS State Saved (F6 QuickSave)!');
+          this.showToast('MS-DOS State Saved to IndexedDB & QuickSave!');
           return;
         }
       }
       if (this.currentRunner && typeof this.currentRunner.save === 'function') {
         try {
           await this.currentRunner.save();
-          this.showToast('State snapshot saved to OPFS/LocalStorage!');
+          this.showToast('State snapshot saved to IndexedDB!');
           return;
         } catch (e) {
           console.warn('[DosPlayZone] Save state error:', e);
@@ -2964,7 +3213,10 @@ ${upperName}
     const matchingCards: HTMLElement[] = [];
     const nonMatchingCards: HTMLElement[] = [];
 
+    const favoriteSet = this.libState.favoritesOnly ? new Set(getFavoriteIds()) : null;
+
     libraryCards.forEach((cardEl) => {
+      const cId = cardEl.getAttribute('data-game-id') || '';
       const cSys = cardEl.getAttribute('data-system') || '';
       const cGenreCat = cardEl.getAttribute('data-genre-category') || '';
       const cEra = cardEl.getAttribute('data-era') || '';
@@ -2977,9 +3229,10 @@ ${upperName}
       const matchGenre = this.libState.genreCategory === 'all' || cGenreCat === this.libState.genreCategory;
       const matchEra = this.libState.era === 'all' || cEra === this.libState.era;
       const matchTag = this.libState.tag === 'all' || cTags.includes(this.libState.tag.toLowerCase());
+      const matchFav = !favoriteSet || favoriteSet.has(cId);
       const matchSearch = !q || cTitle.includes(q) || cSys.includes(q) || cGenre.includes(q) || cTags.includes(q) || cYear.includes(q);
 
-      if (matchSystem && matchGenre && matchEra && matchTag && matchSearch) {
+      if (matchSystem && matchGenre && matchEra && matchTag && matchFav && matchSearch) {
         matchingCards.push(cardEl);
       } else {
         nonMatchingCards.push(cardEl);
@@ -3091,8 +3344,18 @@ ${upperName}
       this.libState.genreCategory !== 'all' || 
       this.libState.era !== 'all' || 
       this.libState.tag !== 'all' || 
+      this.libState.favoritesOnly ||
       this.libState.search.trim() !== '' || 
       this.libState.sort !== 'featured';
+
+    // Sync Favorites Only Button Styling
+    const favOnlyBtn = document.getElementById('favorites-only-btn');
+    if (favOnlyBtn) {
+      favOnlyBtn.setAttribute('aria-pressed', this.libState.favoritesOnly ? 'true' : 'false');
+      favOnlyBtn.classList.toggle('bg-rose-500/20', this.libState.favoritesOnly);
+      favOnlyBtn.classList.toggle('text-rose-300', this.libState.favoritesOnly);
+      favOnlyBtn.classList.toggle('border-rose-500/40', this.libState.favoritesOnly);
+    }
 
     if (resetFiltersBtn) {
       if (hasFilter) {
@@ -3118,6 +3381,14 @@ ${upperName}
           chip.querySelector('button')?.addEventListener('click', onRemove);
           chipsContainer.appendChild(chip);
         };
+
+        if (this.libState.favoritesOnly) {
+          createChip('Favorites Only', () => {
+            this.libState.favoritesOnly = false;
+            this.libState.page = 1;
+            this.updateLibraryDisplay();
+          });
+        }
 
         if (this.libState.system !== 'all') {
           const sysNames: Record<string, string> = { ps1: 'PS1', dos: 'MS-DOS', java: 'Java J2ME', win95: 'Win 95', winxp: 'Win XP' };
@@ -3183,6 +3454,7 @@ ${upperName}
       if (this.libState.genreCategory !== 'all') params.set('genre', this.libState.genreCategory);
       if (this.libState.era !== 'all') params.set('era', this.libState.era);
       if (this.libState.tag !== 'all') params.set('tag', this.libState.tag);
+      if (this.libState.favoritesOnly) params.set('favorites', '1');
       if (this.libState.search.trim() !== '') params.set('q', this.libState.search.trim());
       if (this.libState.sort !== 'featured') params.set('sort', this.libState.sort);
       if (this.libState.page > 1) params.set('page', String(this.libState.page));
@@ -3356,12 +3628,20 @@ ${upperName}
       searchInput?.focus();
     });
 
+    // Favorites Only Toggle Button
+    document.getElementById('favorites-only-btn')?.addEventListener('click', () => {
+      this.libState.favoritesOnly = !this.libState.favoritesOnly;
+      this.libState.page = 1;
+      this.updateLibraryDisplay();
+    });
+
     // Reset All Filters Handlers
     const resetAll = () => {
       this.libState.system = 'all';
       this.libState.genreCategory = 'all';
       this.libState.era = 'all';
       this.libState.tag = 'all';
+      this.libState.favoritesOnly = false;
       this.libState.search = '';
       this.libState.sort = 'featured';
       this.libState.page = 1;
@@ -3372,13 +3652,17 @@ ${upperName}
     resetFiltersBtn?.addEventListener('click', resetAll);
     emptyResetBtn?.addEventListener('click', resetAll);
 
-    // Initial Params from URL (e.g. /library?system=ps1&genre=fighting&tag=FPS&page=2)
+    // Initial Params from URL
     const urlParams = new URLSearchParams(window.location.search);
     if (urlParams.get('system')) this.libState.system = urlParams.get('system')!;
     if (urlParams.get('genre')) this.libState.genreCategory = urlParams.get('genre')!;
     if (urlParams.get('era')) this.libState.era = urlParams.get('era')!;
     if (urlParams.get('tag')) this.libState.tag = urlParams.get('tag')!;
-    if (urlParams.get('q')) this.libState.search = urlParams.get('q')!;
+    if (urlParams.get('favorites') === '1') this.libState.favoritesOnly = true;
+    if (urlParams.get('q')) {
+      this.libState.search = urlParams.get('q')!;
+      if (searchInput) searchInput.value = this.libState.search;
+    }
     if (urlParams.get('sort')) this.libState.sort = urlParams.get('sort')!;
     if (urlParams.get('page')) {
       const p = parseInt(urlParams.get('page') || '1', 10);
@@ -3414,6 +3698,7 @@ ${upperName}
         this.libState.genreCategory = params.get('genre') || 'all';
         this.libState.era = params.get('era') || 'all';
         this.libState.tag = params.get('tag') || 'all';
+        this.libState.favoritesOnly = params.get('favorites') === '1';
         this.libState.search = params.get('q') || '';
         this.libState.sort = params.get('sort') || 'featured';
         this.libState.page = parseInt(params.get('page') || '1', 10) || 1;
@@ -3427,20 +3712,30 @@ ${upperName}
     // Launch Game Click Listeners on cards
     document.querySelectorAll('.launch-game-btn').forEach((btn) => {
       btn.addEventListener('click', (e) => {
+        e.stopPropagation();
         const target = e.currentTarget as HTMLElement;
         const gameId = target.getAttribute('data-game-id') || undefined;
-        const title = target.getAttribute('data-game-title') || 'Game';
-        const system = (target.getAttribute('data-system') || 'dos') as 'dos' | 'ps1' | 'java' | 'win95' | 'winxp';
-        const romUrl = target.getAttribute('data-rom-url') || undefined;
-        const executable = target.getAttribute('data-executable') || undefined;
+        const matched = gameId ? gamesCatalog.find((g) => g.id === gameId) : undefined;
+        const title = target.getAttribute('data-game-title') || matched?.title || 'Game';
+        const system = (target.getAttribute('data-system') || matched?.system || 'dos') as 'dos' | 'ps1' | 'java' | 'win95' | 'winxp';
+        const romUrl = target.getAttribute('data-rom-url') || matched?.romUrl || undefined;
+        const executable = target.getAttribute('data-executable') || matched?.executable || undefined;
         this.launchGame({ title, system, gameId, romUrl, executable });
       });
     });
 
-    // Card background click to play
+    // Card background click to play (ignores title detail links, favorite buttons, and tag pills)
     cards.forEach((card) => {
       card.addEventListener('click', (e) => {
-        if ((e.target as HTMLElement).closest('.launch-game-btn') || (e.target as HTMLElement).closest('.card-tag-btn')) return;
+        const target = e.target as HTMLElement;
+        if (
+          target.closest('.launch-game-btn') ||
+          target.closest('.card-tag-btn') ||
+          target.closest('.fav-toggle-btn') ||
+          target.closest('a')
+        ) {
+          return;
+        }
         const btn = card.querySelector('.launch-game-btn') as HTMLElement;
         if (btn) btn.click();
       });
@@ -3512,54 +3807,82 @@ ${upperName}
 
   // Hero Card Switcher & Actions
   private setupHeroSwitchers() {
-    const heroTitle = document.querySelector('#hero-play-btn')?.closest('div')?.parentElement?.querySelector('h2');
-    const heroBtn = document.getElementById('hero-play-btn') as HTMLElement;
-    const heroImg = document.querySelector('#hero-play-btn')?.closest('.group')?.querySelector('img') as HTMLImageElement;
-    const heroBadge = document.querySelector('#hero-play-btn')?.closest('.relative')?.querySelector('.animate-ping')?.parentElement?.querySelector('span:last-child');
-    const heroDesc = document.querySelector('#hero-play-btn')?.closest('div')?.parentElement?.querySelector('p');
+    const titleL1 = document.getElementById('hero-title-l1');
+    const titleL2 = document.getElementById('hero-title-l2');
+    const heroDesc = document.getElementById('hero-desc');
+    const heroBadge = document.getElementById('hero-badge-text');
+    const heroImg = document.getElementById('hero-bg-img') as HTMLImageElement | null;
+    const heroBtn = document.getElementById('hero-play-btn') as HTMLElement | null;
+    const heroDetailsLink = document.getElementById('hero-details-link') as HTMLAnchorElement | null;
+
+    const presets: Record<
+      string,
+      {
+        l1: string;
+        l2: string;
+        badge: string;
+        desc: string;
+        img: string;
+        gameId: string;
+        title: string;
+        system: 'dos' | 'winxp' | 'win95' | 'ps1' | 'java';
+      }
+    > = {
+      doom: {
+        l1: 'DOOM (1993)',
+        l2: 'The Hellgate On Phobos',
+        badge: 'MS-DOS Core',
+        desc: 'You stepped into the Phobos research anomaly where teleportation experiments went catastrophically wrong. Blast through demonic legions in 320x200 pixel glory.',
+        img: '/images/covers/doom-1993.jpg',
+        gameId: 'doom-1993',
+        title: 'DOOM (1993)',
+        system: 'dos',
+      },
+      pinball: {
+        l1: '3D Pinball',
+        l2: 'Space Cadet Classic',
+        badge: 'Windows XP Win32',
+        desc: 'Launch steel balls up glowing hyperspace ramps, complete space fleet cadet missions, and hit classic bumpers running natively via BoxedWine WebAssembly.',
+        img: '/images/covers/pinball-space-cadet.jpg',
+        gameId: 'pinball-xp',
+        title: '3D Pinball: Space Cadet',
+        system: 'winxp',
+      },
+      win95: {
+        l1: 'Windows 95 VM',
+        l2: 'Classic 1995 x86 Desktop',
+        badge: 'v86 Virtual PC',
+        desc: 'Boot your own Windows 95 or FreeDOS disk image (.img / .vhd / .iso) inside the real v86 hardware PC emulator right in your browser tab.',
+        img: '/images/covers/win95-desktop.jpg',
+        gameId: 'windows-95-desktop',
+        title: 'Windows 95 Virtual Desktop',
+        system: 'win95',
+      },
+    };
 
     document.querySelectorAll('.hero-switch-btn').forEach((btn) => {
       btn.addEventListener('click', (e) => {
         const target = e.currentTarget as HTMLElement;
-        const game = target.getAttribute('data-game');
+        const key = target.getAttribute('data-game') || 'doom';
+        const preset = presets[key] || presets.doom;
 
         document.querySelectorAll('.hero-switch-btn').forEach((b) => {
-          b.classList.remove('bg-[#191d29]', 'text-white');
-          b.classList.add('text-[#8d93a5]');
+          b.classList.remove('bg-[#292929]', 'text-[#ffffff]', 'border-white/10');
+          b.classList.add('bg-transparent', 'text-[#999999]', 'border-transparent');
         });
-        target.classList.add('bg-[#191d29]', 'text-white');
-        target.classList.remove('text-[#8d93a5]');
+        target.classList.add('bg-[#292929]', 'text-[#ffffff]', 'border-white/10');
+        target.classList.remove('bg-transparent', 'text-[#999999]', 'border-transparent');
 
-        if (game === 'doom') {
-          if (heroTitle) heroTitle.textContent = 'DOOM (1993) — Classic Shareware';
-          if (heroBtn) {
-            heroBtn.setAttribute('data-game-id', 'doom-1993');
-            heroBtn.setAttribute('data-game-title', 'DOOM (1993)');
-            heroBtn.setAttribute('data-system', 'dos');
-          }
-          if (heroBadge) heroBadge.textContent = 'MS-DOS / DOSBox';
-          if (heroImg) heroImg.src = '/images/covers/doom-1993.jpg';
-          if (heroDesc) heroDesc.textContent = 'You stepped into the Phobos research anomaly where teleportation experiments went catastrophically wrong. Blast through demonic hordes with pure 320x200 pixel glory.';
-        } else if (game === 'tekken') {
-          if (heroTitle) heroTitle.textContent = 'Tekken 3 (1998) — Iron Fist Tournament';
-          if (heroBtn) {
-            heroBtn.setAttribute('data-game-id', 'tekken-3');
-            heroBtn.setAttribute('data-game-title', 'Tekken 3');
-            heroBtn.setAttribute('data-system', 'ps1');
-          }
-          if (heroBadge) heroBadge.textContent = 'PlayStation 1 (PSX)';
-          if (heroImg) heroImg.src = '/images/covers/tekken-3.jpg';
-          if (heroDesc) heroDesc.textContent = 'Enter the King of Iron Fist Tournament 3. Fight as Jin Kazama, Eddy Gordo, and Paul Phoenix with 60 FPS polygon martial arts mastery.';
-        } else if (game === 'win95') {
-          if (heroTitle) heroTitle.textContent = 'Windows 95 Live Desktop VM';
-          if (heroBtn) {
-            heroBtn.setAttribute('data-game-id', 'windows-95-desktop');
-            heroBtn.setAttribute('data-game-title', 'Windows 95 Live VM');
-            heroBtn.setAttribute('data-system', 'win95');
-          }
-          if (heroBadge) heroBadge.textContent = 'Windows 95 Virtual PC';
-          if (heroImg) heroImg.src = '/images/covers/windows-95-desktop.png';
-          if (heroDesc) heroDesc.textContent = 'Boot directly into an authentic 1995 desktop environment with the classic Start Menu, MS Paint, Solitaire, and custom CD-ROM mounting.';
+        if (titleL1) titleL1.textContent = preset.l1;
+        if (titleL2) titleL2.textContent = preset.l2;
+        if (heroDesc) heroDesc.textContent = preset.desc;
+        if (heroBadge) heroBadge.textContent = preset.badge;
+        if (heroImg) heroImg.src = preset.img;
+        if (heroDetailsLink) heroDetailsLink.href = `/game/${preset.gameId}`;
+        if (heroBtn) {
+          heroBtn.setAttribute('data-game-id', preset.gameId);
+          heroBtn.setAttribute('data-game-title', preset.title);
+          heroBtn.setAttribute('data-system', preset.system);
         }
       });
     });
@@ -3572,13 +3895,6 @@ ${upperName}
       this.launchGame({ title, system, gameId });
     });
 
-    // Hero Info button
-    document.getElementById('hero-info-btn')?.addEventListener('click', () => {
-      const title = heroTitle?.textContent || 'Active Game';
-      this.showToast(`Info: ${title} • Ready to play`);
-    });
-
-    // Hero Settings button -> Open controls modal
     document.getElementById('hero-settings-btn')?.addEventListener('click', () => {
       const modal = document.getElementById('controls-modal');
       modal?.classList.remove('opacity-0', 'pointer-events-none');
@@ -3595,8 +3911,6 @@ ${upperName}
     const tabContents = document.querySelectorAll('.config-tab-content');
     const volumeSlider = document.getElementById('volume-slider') as HTMLInputElement;
     const volumeVal = document.getElementById('volume-val');
-    const exportBtn = document.getElementById('export-all-saves-btn');
-    const clearBtn = document.getElementById('clear-cache-btn');
 
     const openModal = () => {
       modal?.classList.remove('opacity-0', 'pointer-events-none');
@@ -3621,12 +3935,12 @@ ${upperName}
         const tab = target.getAttribute('data-tab');
 
         tabBtns.forEach((b) => {
-          b.classList.remove('bg-[#222634]', 'text-white', 'border-[#2d3346]');
-          b.classList.add('text-[#8d93a5]');
+          b.classList.remove('bg-[#292929]', 'text-[#ffffff]');
+          b.classList.add('text-[#999999]');
         });
 
-        target.classList.add('bg-[#222634]', 'text-white', 'border-[#2d3346]');
-        target.classList.remove('text-[#8d93a5]');
+        target.classList.add('bg-[#292929]', 'text-[#ffffff]');
+        target.classList.remove('text-[#999999]');
 
         tabContents.forEach((c) => {
           const content = c as HTMLElement;
@@ -3643,7 +3957,8 @@ ${upperName}
     volumeSlider?.addEventListener('input', (e) => {
       const val = (e.target as HTMLInputElement).value;
       if (volumeVal) volumeVal.textContent = `${val}%`;
-      this.masterVolume = parseInt(val) / 100;
+      this.masterVolume = parseInt(val, 10) / 100;
+      localStorage.setItem(STORAGE_KEYS.audioVolume, val);
       if (this.currentRunner && typeof this.currentRunner.setVolume === 'function') {
         this.currentRunner.setVolume(this.isMuted ? 0 : this.masterVolume);
       }
@@ -3654,45 +3969,46 @@ ${upperName}
       }, '*');
     });
 
-    // CRT Choice Buttons
+    // CRT Choice Buttons (Scanlines, Clean HD, Green Phosphor)
+    const applyCrtMode = (filter: string, notify: boolean) => {
+      const screen = document.getElementById('standard-screen');
+      const nokia = document.getElementById('nokia-screen-frame');
+      document.querySelectorAll('.crt-choice-btn').forEach((b) => {
+        const isActive = b.getAttribute('data-filter') === filter;
+        b.classList.toggle('border-[#0075ff]', isActive);
+        b.classList.toggle('text-[#ffffff]', isActive);
+        b.classList.toggle('border-white/10', !isActive);
+        b.classList.toggle('text-[#999999]', !isActive);
+      });
+
+      screen?.classList.remove('crt-effect', 'crt-phosphor');
+      nokia?.classList.remove('crt-effect', 'crt-phosphor');
+      localStorage.setItem(STORAGE_KEYS.crtMode, filter);
+
+      if (filter === 'scanlines') {
+        screen?.classList.add('crt-effect');
+        nokia?.classList.add('crt-effect');
+        this.isCrtEnabled = true;
+        if (notify) this.showToast('CRT Scanlines applied');
+      } else if (filter === 'green') {
+        screen?.classList.add('crt-phosphor');
+        nokia?.classList.add('crt-phosphor');
+        this.isCrtEnabled = true;
+        if (notify) this.showToast('Green Phosphor CRT shader applied');
+      } else {
+        this.isCrtEnabled = false;
+        if (notify) this.showToast('Clean HD display applied');
+      }
+    };
+
+    const savedCrt = localStorage.getItem(STORAGE_KEYS.crtMode);
+    if (savedCrt) applyCrtMode(savedCrt, false);
+
     document.querySelectorAll('.crt-choice-btn').forEach((btn) => {
       btn.addEventListener('click', (e) => {
-        const target = e.currentTarget as HTMLElement;
-        const filter = target.getAttribute('data-filter');
-        const screen = document.getElementById('standard-screen');
-
-        document.querySelectorAll('.crt-choice-btn').forEach((b) => {
-          b.classList.remove('bg-[#222736]', 'text-white', 'border-[#333b52]');
-          b.classList.add('text-[#8d93a5]', 'border-[#272d3e]');
-        });
-
-        target.classList.add('bg-[#222736]', 'text-white', 'border-[#333b52]');
-        target.classList.remove('text-[#8d93a5]');
-
-        if (filter === 'scanlines') {
-          screen?.classList.add('crt-effect');
-          this.showToast('CRT Scanlines applied');
-        } else if (filter === 'green') {
-          screen?.classList.add('crt-effect');
-          this.showToast('Green Phosphor applied');
-        } else {
-          screen?.classList.remove('crt-effect');
-          this.showToast('Clean HD display applied');
-        }
+        const filter = (e.currentTarget as HTMLElement).getAttribute('data-filter') || 'none';
+        applyCrtMode(filter, true);
       });
-    });
-
-    // Export Saves
-    exportBtn?.addEventListener('click', () => {
-      this.showToast('Saves & Memory Cards exported to .zip!');
-    });
-
-    // Clear Cache
-    clearBtn?.addEventListener('click', () => {
-      if (confirm('Are you sure you want to clear saved states and emulator cache?')) {
-        localStorage.clear();
-        this.showToast('Emulator cache cleared.');
-      }
     });
   }
 }

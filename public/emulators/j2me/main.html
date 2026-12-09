@@ -32,7 +32,12 @@
   <input id="File" type="file" style="visibility: hidden;display:none;"> </input>
   <div id="display-container">
     <div id="display">
-      <div id="header"></div>
+      <div id="header" style="display:none;">
+        <button id="header-drawer-button" type="button" style="display:none;">Menu</button>
+        <button id="back-button" type="button" style="display:none;">Back</button>
+        <button id="header-ok-button" type="button" style="display:none;">OK</button>
+      </div>
+      <div id="sidebar" style="display:none;"><nav><ul></ul></nav></div>
       <canvas id="canvas"></canvas> 
       <div id="download-screen" class="screen">
         <h1 class="title">Downloading midlet…</h1>

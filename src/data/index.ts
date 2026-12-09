@@ -13,7 +13,14 @@ export interface GameItem {
   year: number;
   era: '1980-1988' | '1989-1994' | '1995-1998' | '2001-2008';
   genre: string;
-  genreCategory: 'action-fps' | 'platformer' | 'fighting' | 'rpg-adventure' | 'arcade-racing' | 'puzzle-strategy' | 'virtual-os';
+  genreCategory:
+    | 'action-fps'
+    | 'platformer'
+    | 'fighting'
+    | 'rpg-adventure'
+    | 'arcade-racing'
+    | 'puzzle-strategy'
+    | 'virtual-os';
   tags: string[];
   coverImage: string;
   description: string;
@@ -25,6 +32,7 @@ export interface GameItem {
   romUrl?: string;
   executable?: string;
   size?: string;
+  requiresRom?: boolean;
 }
 
 export { dosGames, ps1Games, javaGames, win95Games, winxpGames };
@@ -34,7 +42,11 @@ export const allGames: GameItem[] = [
   ...(ps1Games as GameItem[]),
   ...(javaGames as GameItem[]),
   ...(win95Games as GameItem[]),
-  ...(winxpGames as GameItem[])
+  ...(winxpGames as GameItem[]),
 ];
+
+export function getGameById(id: string): GameItem | undefined {
+  return allGames.find((g) => g.id === id);
+}
 
 export default allGames;

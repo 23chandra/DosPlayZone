@@ -13,7 +13,7 @@ const {
   titleLine2 = "The Hellgate On Phobos",
   system = "MS-DOS Core",
   description = "You stepped into the Phobos research anomaly where teleportation experiments went catastrophically wrong. Blast through demonic legions in 320x200 pixel glory.",
-  coverImage = "https://media.rawg.io/media/games/d58/d588947d4286e7b5e0e12e1bea7d9844.jpg"
+  coverImage = "/images/covers/doom-1993.jpg"
 } = Astro.props;
 ---
 
@@ -21,10 +21,10 @@ const {
   <!-- Cinematic Artwork Background with Vignette -->
   <div class="absolute inset-0 z-0 pointer-events-none">
     <img 
+      id="hero-bg-img"
       src={coverImage} 
       alt={titleLine1} 
-      class="w-full h-full object-cover object-center brightness-40 sm:brightness-50 contrast-110 transition-transform duration-700"
-      referrerpolicy="no-referrer"
+      class="w-full h-full object-cover object-center brightness-45 sm:brightness-55 contrast-110 transition-all duration-700"
       onerror="this.onerror=null;this.src='/images/covers/retro-default.svg'"
     />
     <div class="absolute inset-0 bg-gradient-to-t from-[#212121] via-[#212121]/80 to-[#212121]/40 sm:to-transparent"></div>
@@ -33,9 +33,8 @@ const {
 
   <!-- Content Layer -->
   <div class="relative z-10 p-4 xs:p-6 sm:p-8 md:p-10 flex flex-col justify-between min-h-[340px] xs:min-h-[380px] md:min-h-[420px]">
-    <!-- Top Row: New Badge & System -->
+    <!-- Top Row: Live Badge & System -->
     <div class="flex items-center justify-between gap-2">
-      <!-- Morphic New Badge: Filled #0075ff, 12px Inter 500, 7px radius, 4px/8px padding -->
       <div class="inline-flex items-center gap-2">
         <span class="bg-[#0075ff] text-[#ffffff] text-[11px] sm:text-[12px] font-medium rounded-[7px] px-2 py-0.5 sm:py-1 leading-none shrink-0">
           Live
@@ -45,7 +44,6 @@ const {
         </span>
       </div>
 
-      <!-- System Tag: Pill Tag (100px radius, 1px #e5e7eb/15 border, 12px Inter 500) -->
       <div class="rounded-[100px] border border-white/10 bg-[#292929] px-2.5 sm:px-3 py-0.5 sm:py-1 text-[11px] sm:text-[12px] font-medium text-[#ffffff] shrink-0">
         <span id="hero-badge-text">{system}</span>
       </div>
@@ -53,7 +51,6 @@ const {
 
     <!-- Center/Bottom: Two-Tone Display Headline System -->
     <div class="mt-auto pt-6">
-      <!-- Signature Two-Tone Headline: Line 1 #ffffff, Line 2 #999999, tight tracking -->
       <div class="max-w-3xl">
         <h2 id="hero-title-l1" class="text-[26px] xs:text-[34px] sm:text-[44px] md:text-[52px] font-bold text-[#ffffff] tracking-[-1px] xs:tracking-[-1.8px] sm:tracking-[-2.6px] md:tracking-[-3.2px] leading-[1.15] block">
           {titleLine1}
@@ -63,31 +60,39 @@ const {
         </span>
       </div>
 
-      <!-- Body copy: 14px Inter 400 #999999, left-aligned -->
       <p id="hero-desc" class="text-[13px] sm:text-[14px] text-[#999999] leading-[1.5] tracking-[-0.14px] max-w-2xl mt-2 sm:mt-3 font-normal line-clamp-3 sm:line-clamp-none">
         {description}
       </p>
 
       <!-- Bottom Controls Row -->
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mt-6 sm:mt-8 pt-4 border-t border-white/10">
-        <!-- Quick Switcher Tabs (#292929 surface, 7px radius, horizontally scrollable on mobile) -->
+        <!-- Quick Switcher Tabs -->
         <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1 w-full sm:w-auto">
           <span class="text-[11px] sm:text-[12px] text-[#737373] mr-1 shrink-0">Featured:</span>
-          <button class="hero-switch-btn px-2.5 sm:px-3 py-1.5 rounded-[7px] bg-[#292929] text-[#ffffff] text-[11px] sm:text-[12px] font-medium border border-white/10 transition-colors cursor-pointer shrink-0 whitespace-nowrap" data-game="doom">
+          <button type="button" class="hero-switch-btn px-2.5 sm:px-3 py-1.5 rounded-[7px] bg-[#292929] text-[#ffffff] text-[11px] sm:text-[12px] font-medium border border-white/10 transition-colors cursor-pointer shrink-0 whitespace-nowrap" data-game="doom">
             DOS: DOOM
           </button>
-          <button class="hero-switch-btn px-2.5 sm:px-3 py-1.5 rounded-[7px] bg-transparent text-[#999999] hover:text-[#ffffff] text-[11px] sm:text-[12px] font-medium border border-transparent hover:border-white/10 transition-colors cursor-pointer shrink-0 whitespace-nowrap" data-game="tekken">
-            PS1: Tekken 3
+          <button type="button" class="hero-switch-btn px-2.5 sm:px-3 py-1.5 rounded-[7px] bg-transparent text-[#999999] hover:text-[#ffffff] text-[11px] sm:text-[12px] font-medium border border-transparent hover:border-white/10 transition-colors cursor-pointer shrink-0 whitespace-nowrap" data-game="pinball">
+            WinXP: 3D Pinball
           </button>
-          <button class="hero-switch-btn px-2.5 sm:px-3 py-1.5 rounded-[7px] bg-transparent text-[#999999] hover:text-[#ffffff] text-[11px] sm:text-[12px] font-medium border border-transparent hover:border-white/10 transition-colors cursor-pointer shrink-0 whitespace-nowrap" data-game="win95">
+          <button type="button" class="hero-switch-btn px-2.5 sm:px-3 py-1.5 rounded-[7px] bg-transparent text-[#999999] hover:text-[#ffffff] text-[11px] sm:text-[12px] font-medium border border-transparent hover:border-white/10 transition-colors cursor-pointer shrink-0 whitespace-nowrap" data-game="win95">
             Win 95 VM
           </button>
         </div>
 
-        <!-- Action CTAs (Strictly #0075ff primary & #292929 secondary) -->
+        <!-- Action CTAs -->
         <div class="flex items-center gap-2 sm:gap-2.5 w-full sm:w-auto">
-          <!-- Secondary Action: Filled #292929, #ffffff text 14px Inter 500, 7px radius -->
+          <a
+            id="hero-details-link"
+            href="/game/doom-1993"
+            class="bg-[#292929] hover:bg-[#333333] text-[#ffffff] text-[13px] sm:text-[14px] font-medium rounded-[7px] px-3 sm:px-3.5 py-2 border border-white/10 transition-colors flex items-center justify-center gap-1.5 shrink-0"
+            title="View game details & controls"
+          >
+            <span>Details</span>
+          </a>
+
           <button 
+            type="button"
             id="hero-settings-btn"
             class="bg-[#292929] hover:bg-[#333333] text-[#ffffff] text-[13px] sm:text-[14px] font-medium rounded-[7px] px-3 sm:px-3.5 py-2 border border-white/10 transition-colors cursor-pointer flex items-center justify-center gap-1.5 shrink-0" 
             title="Core Configuration"
@@ -96,11 +101,11 @@ const {
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
             </svg>
-            <span class="hidden xs:inline">Settings</span>
+            <span class="hidden sm:inline">Settings</span>
           </button>
 
-          <!-- Primary CTA Button: Filled #0075ff background, #ffffff text 14px Inter 500, 7px radius -->
           <button 
+            type="button"
             id="hero-play-btn"
             class="flex-1 sm:flex-initial bg-[#0075ff] hover:brightness-110 text-[#ffffff] text-[13px] sm:text-[14px] font-medium rounded-[7px] px-4 py-2 transition-all flex items-center justify-center gap-2 cursor-pointer"
             data-game-id="doom-1993"

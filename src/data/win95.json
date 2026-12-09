@@ -12,23 +12,24 @@
       "OS",
       "Start Menu",
       "x86 Virtual PC",
-      "Minesweeper",
-      "Solitaire"
+      "v86",
+      "Disk Image"
     ],
-    "coverImage": "https://images.igdb.com/igdb/image/upload/t_cover_big/co2040.jpg",
-    "description": "Full Windows 95 OSR2 environment in x86 WASM with Solitaire, Minesweeper, and Paintbrush.",
+    "coverImage": "/images/covers/win95-desktop.jpg",
+    "description": "Boot a genuine x86 Windows 95 or FreeDOS disk image (.img / .vhd / .iso) directly in your browser using the v86 WebAssembly PC emulator.",
     "players": "Desktop",
     "rating": "4.9",
     "plays": "34.2k plays",
-    "badge": "SYSTEM PC",
+    "badge": "BYO DISK",
     "featured": true,
     "romUrl": "",
     "executable": "",
-    "size": "70 MB"
+    "size": "Local .img / .iso",
+    "requiresRom": true
   },
   {
     "id": "space-cadet-pinball",
-    "title": "3D Pinball: Space Cadet",
+    "title": "3D Pinball: Space Cadet (Plus! 95)",
     "system": "win95",
     "systemName": "Windows 95",
     "year": 1995,
@@ -42,15 +43,15 @@
       "Nostalgia",
       "Arcade"
     ],
-    "coverImage": "https://images.igdb.com/igdb/image/upload/t_cover_big/co1y3b.jpg",
-    "description": "The iconic bundled Windows pinball table featuring space fleet missions, hyperspace ramps, and field bumpers.",
+    "coverImage": "/images/covers/pinball-space-cadet.jpg",
+    "description": "The iconic Microsoft Plus! 95 pinball table featuring space fleet missions, hyperspace ramps, and field bumpers — playable right now via WebAssembly Win32 runtime.",
     "players": "1-4 Players",
     "rating": "4.9",
     "plays": "29.3k plays",
     "badge": "CLASSIC",
     "featured": true,
-    "romUrl": "",
-    "executable": "",
-    "size": "4.2 MB"
+    "romUrl": "/games/winxp/pinball.zip",
+    "executable": "PINBALL.EXE",
+    "size": "2.5 MB"
   }
 ]

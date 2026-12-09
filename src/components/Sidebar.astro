@@ -87,10 +87,17 @@ const { activePage = 'home' } = Astro.props;
         </svg>
         <input 
           type="text" 
-          placeholder="Search games..." 
-          class="w-full bg-[#212121] text-[13px] text-[#ffffff] placeholder-[#999999] pl-9.5 pr-3 py-1.5 rounded-[7px] border border-white/10 focus:outline-none focus:border-[#0075ff] transition-colors"
+          placeholder="Search games... ( / )" 
+          class="w-full bg-[#212121] text-[13px] text-[#ffffff] placeholder-[#999999] pl-9.5 pr-12 py-1.5 rounded-[7px] border border-white/10 focus:outline-none focus:border-[#0075ff] transition-colors"
           id="global-search-input"
         />
+        <button
+          type="button"
+          class="open-cmd-palette-btn absolute right-1.5 top-1.5 px-1.5 py-0.5 rounded-[4px] bg-[#141414] border border-white/10 text-[10px] font-mono text-[#737373] hover:text-[#ffffff] cursor-pointer"
+          title="Quick Search (Ctrl+K)"
+        >
+          ⌘K
+        </button>
       </div>
 
       <!-- Collapsed Search Icon Trigger with Tooltip -->
@@ -161,6 +168,26 @@ const { activePage = 'home' } = Astro.props;
         <div class="nav-tooltip fixed left-[82px] py-1.5 px-3 rounded-[7px] bg-[#212121] border border-white/10 text-[#ffffff] text-[12px] font-medium shadow-2xl pointer-events-none opacity-0 invisible transition-all duration-200 z-50 whitespace-nowrap flex items-center gap-2">
           <span>Game Library</span>
           <span class="text-[10px] text-[#0075ff]">Full Catalog</span>
+        </div>
+      </div>
+
+      <!-- Favorites Link -->
+      <div class="nav-tooltip-trigger relative">
+        <a 
+          href="/library?favorites=1" 
+          class="sidebar-nav-link sidebar-item-container flex items-center justify-between px-3 py-2 rounded-[7px] text-[#999999] hover:text-[#ffffff] hover:bg-[#212121] transition-all"
+        >
+          <div class="flex items-center gap-3.5">
+            <svg class="w-5 h-5 shrink-0 text-rose-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/>
+            </svg>
+            <span class="text-[14px] font-medium sidebar-text">Favorites</span>
+          </div>
+          <span id="sidebar-fav-count" class="sidebar-expanded-only text-[10px] font-semibold px-1.5 py-0.5 rounded-[6px] bg-[#212121] text-[#999999] border border-white/10 shrink-0">0</span>
+        </a>
+        <div class="nav-tooltip fixed left-[82px] py-1.5 px-3 rounded-[7px] bg-[#212121] border border-white/10 text-[#ffffff] text-[12px] font-medium shadow-2xl pointer-events-none opacity-0 invisible transition-all duration-200 z-50 whitespace-nowrap flex items-center gap-2">
+          <span>Saved Favorites</span>
+          <span class="text-[10px] text-rose-400">Your Picks</span>
         </div>
       </div>
 
@@ -270,7 +297,21 @@ const { activePage = 'home' } = Astro.props;
 
   <!-- 3. BOTTOM PINNED FOOTER (shrink-0, ALWAYS VISIBLE) -->
   <div class="sidebar-footer p-2.5 border-t border-white/10 shrink-0 space-y-1 bg-[#000000] z-20">
-    
+    <!-- PWA Install App Button (shown when installable or on iOS browser) -->
+    <div id="pwa-install-wrapper" class="hidden nav-tooltip-trigger relative w-full justify-center md:block">
+      <button
+        id="pwa-install-btn"
+        type="button"
+        class="sidebar-nav-link sidebar-item-container w-full flex items-center gap-3.5 px-3 py-2 rounded-[7px] bg-[#0075ff]/15 hover:bg-[#0075ff]/25 text-[#60a5fa] hover:text-[#ffffff] border border-[#0075ff]/30 transition-all cursor-pointer"
+        title="Install DOSPLAYZONE as an offline app"
+      >
+        <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"/>
+        </svg>
+        <span class="text-[13px] font-semibold sidebar-text">Install App</span>
+      </button>
+    </div>
+
     <!-- Controls & Settings Button -->
     <div class="nav-tooltip-trigger relative w-full flex justify-center md:block">
       <button 

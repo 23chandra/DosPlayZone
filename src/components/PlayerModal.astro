@@ -189,6 +189,21 @@ const nokiaKeys = [
         <span>Load</span>
       </button>
 
+      <!-- Screenshot Capture Button -->
+      <button id="capture-screenshot-btn" class="hidden md:inline-flex hud-btn" title="Save Screenshot (.png)" aria-label="Take Screenshot">
+        <svg class="w-4 h-4 text-sky-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/>
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/>
+        </svg>
+        <span class="hidden xl:inline">Snap</span>
+      </button>
+
+      <!-- Gameplay Clip Recorder Toggle -->
+      <button id="record-clip-btn" class="hidden md:inline-flex hud-btn" title="Record Gameplay Clip (.webm)" aria-label="Record Clip">
+        <span id="record-clip-dot" class="w-2.5 h-2.5 rounded-full bg-rose-500 shrink-0"></span>
+        <span id="record-clip-label" class="hidden xl:inline">Rec</span>
+      </button>
+
       <!-- Reset Game Button -->
       <button id="restart-game-btn" class="hud-btn" title="Reboot Emulator" aria-label="Restart Emulator">
         <svg class="w-4 h-4 shrink-0 text-[#eab308]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -225,6 +240,57 @@ const nokiaKeys = [
       
       <!-- Live Dedicated DOSBox WebAssembly Viewport (JS-DOS Engine) -->
       <div id="dos-viewport" class="hidden absolute inset-0 w-full h-full bg-[#000000] z-10 overflow-hidden"></div>
+
+      <!-- Live PlayStation 1 (EmulatorJS) Viewport -->
+      <div id="ps1-viewport" class="hidden absolute inset-0 w-full h-full bg-[#000000] z-[18] overflow-hidden"></div>
+
+      <!-- Live Windows 95 / x86 (v86) Viewport -->
+      <div id="v86-viewport" class="hidden absolute inset-0 w-full h-full bg-[#000000] z-[19] overflow-hidden flex items-center justify-center">
+        <div id="v86-screen-container" class="w-full h-full flex items-center justify-center">
+          <div style="white-space: pre; font: 14px monospace; line-height: 14px; color: #e5e7eb;"></div>
+          <canvas style="display: none; max-width: 100%; max-height: 100%; object-fit: contain;"></canvas>
+        </div>
+      </div>
+
+      <!-- Interactive BYO ROM Loader Overlay (Shown when PS1 or Win95 OS catalog entry has no bundled ROM) -->
+      <div id="byo-rom-overlay" class="hidden absolute inset-0 z-[35] bg-[#0a0a0c]/95 backdrop-blur-md flex items-center justify-center p-4 sm:p-8">
+        <div class="w-full max-w-lg rounded-[16px] bg-[#212121] border border-white/15 p-6 sm:p-7 text-center space-y-4 shadow-2xl">
+          <div class="w-12 h-12 mx-auto rounded-[12px] bg-[#0075ff]/15 border border-[#0075ff]/35 text-[#0075ff] flex items-center justify-center">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+            </svg>
+          </div>
+          <div>
+            <span id="byo-rom-badge" class="inline-block px-2.5 py-0.5 rounded-[6px] bg-amber-500/15 text-amber-300 border border-amber-500/30 text-[10px] font-semibold uppercase tracking-wider mb-2">
+              Local Backup Required
+            </span>
+            <h3 id="byo-rom-title" class="text-[18px] sm:text-[20px] font-bold text-[#ffffff]">Load Your Game Disc</h3>
+            <p id="byo-rom-desc" class="text-[13px] text-[#999999] mt-1.5 leading-relaxed">
+              For copyright compliance, commercial PlayStation 1 ISOs and Windows 95 OS images are not bundled. Select your legal local backup file to boot directly inside our WebAssembly core.
+            </p>
+          </div>
+
+          <input type="file" id="byo-rom-file-input" class="hidden" accept=".bin,.iso,.cue,.chd,.pbp,.img,.vhd,.zip" />
+          <div class="flex flex-col sm:flex-row items-center justify-center gap-2.5 pt-1">
+            <button
+              type="button"
+              id="byo-rom-select-btn"
+              class="w-full sm:w-auto px-5 py-2.5 rounded-[8px] bg-[#0075ff] hover:brightness-110 text-[#ffffff] text-[13px] font-semibold transition-all cursor-pointer shadow-lg shadow-[#0075ff]/25"
+            >
+              Select Local ROM / Disc File
+            </button>
+            <a
+              href="/library?system=dos"
+              class="w-full sm:w-auto px-4 py-2.5 rounded-[8px] bg-[#292929] hover:bg-[#333333] text-[#e5e7eb] text-[13px] font-medium border border-white/10 transition-colors"
+            >
+              Browse Instant-Play Games
+            </a>
+          </div>
+          <p id="byo-rom-formats" class="text-[11px] font-mono text-[#737373]">
+            Supported: .iso, .bin, .chd, .pbp (PS1) • .img, .vhd, .iso (v86 x86)
+          </p>
+        </div>
+      </div>
 
       <!-- Windows XP BoxedWine WebAssembly Viewport -->
       <div id="winxp-viewport" class="hidden absolute inset-0 w-full h-full z-[25] overflow-hidden select-none bg-[#000000] flex items-center justify-center">

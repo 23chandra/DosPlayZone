@@ -945,6 +945,13 @@ function postBuildFileSystem(rootFS, homeFS, extraFSs, cdromFS) {
   BrowserFS.initialize(mfs);
   FS.mount(BFS, { root: "/root" }, "/root");
 
+  // Ensure standard POSIX temp/runtime directories exist for wineserver (required by minimal rootfs zips)
+  ["/root/base/tmp", "/root/base/var", "/root/base/var/tmp"].forEach(function (dir) {
+    try {
+      FS.mkdir(dir);
+    } catch (e) {}
+  });
+
   for (let i = 0; i < extraFSs.length; i++) {
     recursiveCopy(extraFSs[i], Config.extraZipFiles[i], "/");
   }

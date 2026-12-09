@@ -1,5 +1,5 @@
 ---
-// UploadModal.astro - Morphic Design System Compliant (100% Design.md & Fully Responsive)
+// UploadModal.astro - Morphic Design System Compliant (All 5 Core Systems Supported)
 ---
 
 <div id="upload-modal" class="fixed inset-0 z-50 flex items-center justify-center p-3 xs:p-4 bg-[#000000]/80 backdrop-blur-xs opacity-0 pointer-events-none transition-all duration-300">
@@ -16,19 +16,19 @@
     <div class="mb-5 sm:mb-6 pr-8">
       <span class="text-[11px] sm:text-[12px] font-medium text-[#0075ff] uppercase tracking-wider block">Local Browser Emulator</span>
       <h2 class="text-[18px] sm:text-[20px] font-bold text-[#ffffff] tracking-[-0.44px] leading-[1.33] mt-1">
-        Upload Your Game ROM
+        Upload Your Game ROM or Disk Image
       </h2>
       <p class="text-[13px] sm:text-[14px] text-[#999999] leading-[1.5] tracking-[-0.14px] mt-1 font-normal">
-        Drag & drop any Windows XP / Win32 (.exe, .zip), MS-DOS (.zip, .exe, .com), or Java J2ME (.jar) game file. All execution runs locally inside WebAssembly.
+        Drag & drop any MS-DOS, Windows XP, Java J2ME, PlayStation 1, or x86 Windows 95 image. Everything runs 100% locally in your browser WebAssembly sandbox.
       </p>
     </div>
 
-    <!-- Dropzone Area (10px radius, #292929 surface, 1px dashed #e5e7eb/20) -->
+    <!-- Dropzone Area -->
     <div 
       id="dropzone" 
       class="border-2 border-dashed border-white/15 hover:border-[#0075ff] rounded-[10px] p-5 sm:p-8 flex flex-col items-center justify-center text-center bg-[#292929] transition-colors cursor-pointer group"
     >
-      <input type="file" id="rom-file-input" class="hidden" accept=".zip,.exe,.com,.bat,.jar,.jad" />
+      <input type="file" id="rom-file-input" class="hidden" accept=".zip,.exe,.com,.bat,.jar,.jad,.iso,.bin,.cue,.chd,.pbp,.img,.vhd" />
       
       <div class="w-10 sm:w-12 h-10 sm:h-12 rounded-[7px] bg-[#212121] text-[#999999] group-hover:text-[#ffffff] flex items-center justify-center mb-2.5 sm:mb-3 transition-colors">
         <svg class="w-5 sm:w-6 h-5 sm:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -37,17 +37,19 @@
       </div>
 
       <span class="text-[13px] sm:text-[14px] font-medium text-[#ffffff]">
-        Drag & drop Windows XP (.exe, .zip), MS-DOS (.zip, .exe), or Java (.jar) file here
+        Drag & drop your ROM, disc image, or executable here
       </span>
       <span class="text-[11px] sm:text-[12px] text-[#999999] mt-1">
         or <span class="text-[#0075ff] underline underline-offset-2">browse files from computer</span>
       </span>
 
       <!-- Supported File Formats Tags -->
-      <div class="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 mt-4 sm:mt-5 pt-3 sm:pt-4 border-t border-white/10 max-w-md">
-        <span class="text-[10px] sm:text-[11px] px-2.5 py-1 rounded-[7px] bg-[#212121] text-[#00c8ff] border border-[#00c8ff]/30 font-medium">Windows XP: .exe .zip</span>
+      <div class="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 mt-4 sm:mt-5 pt-3 sm:pt-4 border-t border-white/10 max-w-lg">
         <span class="text-[10px] sm:text-[11px] px-2.5 py-1 rounded-[7px] bg-[#212121] text-[#0075ff] border border-[#0075ff]/30 font-medium">MS-DOS: .zip .exe .com</span>
-        <span class="text-[10px] sm:text-[11px] px-2.5 py-1 rounded-[7px] bg-[#212121] text-[#00ff66] border border-[#00ff66]/30 font-medium">Java (J2ME): .jar</span>
+        <span class="text-[10px] sm:text-[11px] px-2.5 py-1 rounded-[7px] bg-[#212121] text-[#00c8ff] border border-[#00c8ff]/30 font-medium">WinXP: .exe .zip</span>
+        <span class="text-[10px] sm:text-[11px] px-2.5 py-1 rounded-[7px] bg-[#212121] text-[#00ff66] border border-[#00ff66]/30 font-medium">Java: .jar .jad</span>
+        <span class="text-[10px] sm:text-[11px] px-2.5 py-1 rounded-[7px] bg-[#212121] text-purple-300 border border-purple-400/30 font-medium">PS1: .bin .iso .chd .pbp</span>
+        <span class="text-[10px] sm:text-[11px] px-2.5 py-1 rounded-[7px] bg-[#212121] text-amber-300 border border-amber-400/30 font-medium">Win95/x86: .img .vhd .iso</span>
       </div>
     </div>
 
@@ -56,7 +58,7 @@
       <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
       </svg>
-      <span id="unsupported-format-text">Currently only Windows XP (.exe, .zip), MS-DOS (.zip, .exe, .com), and Java (.jar) are supported.</span>
+      <span id="unsupported-format-text">Unsupported format. Supported: .zip, .exe, .com, .jar, .bin, .iso, .chd, .pbp, .img, .vhd.</span>
     </div>
 
     <!-- Detected Game Details -->
@@ -74,13 +76,15 @@
 
         <!-- System Override Select -->
         <select id="system-override" class="bg-[#212121] text-[12px] text-[#ffffff] border border-white/10 rounded-[7px] px-3 py-1.5 focus:outline-none focus:border-[#0075ff] w-full sm:w-auto shrink-0">
-          <option value="winxp">Windows XP (Win32 BoxedWine: .exe, .zip)</option>
           <option value="dos">MS-DOS (.zip, .exe, .com)</option>
+          <option value="winxp">Windows XP (BoxedWine: .exe, .zip)</option>
           <option value="java">Java J2ME (.jar)</option>
+          <option value="ps1">PlayStation 1 (EmulatorJS: .bin, .iso, .chd, .pbp)</option>
+          <option value="win95">Windows 95 / x86 PC (v86: .img, .vhd, .iso)</option>
         </select>
       </div>
 
-      <!-- Launch Uploaded Game CTA (Primary CTA: Filled #0075ff background, 7px radius, #ffffff text 14px Inter 500) -->
+      <!-- Launch Uploaded Game CTA -->
       <button 
         id="launch-uploaded-btn"
         class="w-full mt-3.5 sm:mt-4 py-2.5 rounded-[7px] bg-[#0075ff] hover:brightness-110 text-[#ffffff] font-medium text-[13px] sm:text-[14px] transition-all flex items-center justify-center gap-2 cursor-pointer"

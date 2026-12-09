@@ -15,7 +15,7 @@
       "Yeti",
       "BoxedWine"
     ],
-    "coverImage": "https://images.igdb.com/igdb/image/upload/t_cover_big/co2037.jpg",
+    "coverImage": "/images/covers/skifree-retro.jpg",
     "description": "Chris Pirih's legendary 32-bit SkiFree! Race down the slopes dodging trees, slalom gates, and the Abominable Snow Monster. Runs via WebAssembly Win32 core.",
     "players": "1 Player",
     "rating": "4.9",
@@ -42,7 +42,7 @@
       "Logic",
       "BoxedWine"
     ],
-    "coverImage": "https://images.igdb.com/igdb/image/upload/t_cover_big/co2038.jpg",
+    "coverImage": "/images/covers/minesweeper-xp.jpg",
     "description": "Authentic Windows XP Minesweeper binary with classic timer, flags, smiley face reactions, and original logic puzzle gameplay.",
     "players": "1 Player",
     "rating": "4.9",
@@ -69,7 +69,7 @@
       "Solitaire",
       "BoxedWine"
     ],
-    "coverImage": "https://images.igdb.com/igdb/image/upload/t_cover_big/co2039.jpg",
+    "coverImage": "/images/covers/solitaire-cards.jpg",
     "description": "Authentic Windows XP Solitaire with cards.dll 32-bit graphics, draw 1/draw 3, and cascading card bouncing celebration upon victory.",
     "players": "1 Player",
     "rating": "4.8",
@@ -96,7 +96,7 @@
       "Arcade",
       "BoxedWine"
     ],
-    "coverImage": "https://images.igdb.com/igdb/image/upload/t_cover_big/co1y3b.jpg",
+    "coverImage": "/images/covers/pinball-space-cadet.jpg",
     "description": "The quintessential Windows XP 3D Pinball table featuring space fleet cadet rank missions, flippers, bumpers, and authentic sound effects.",
     "players": "1-4 Players",
     "rating": "4.9",
@@ -123,7 +123,7 @@
       "Cards",
       "BoxedWine"
     ],
-    "coverImage": "https://images.igdb.com/igdb/image/upload/t_cover_big/co2039.jpg",
+    "coverImage": "/images/covers/solitaire-cards.jpg",
     "description": "The legendary strategic card game with 4 open free cells, 8 cascades, and game numbers #1 to #32000. Real Windows XP 32-bit binary.",
     "players": "1 Player",
     "rating": "4.8",
@@ -150,7 +150,7 @@
       "Patience",
       "BoxedWine"
     ],
-    "coverImage": "https://images.igdb.com/igdb/image/upload/t_cover_big/co2039.jpg",
+    "coverImage": "/images/covers/solitaire-cards.jpg",
     "description": "The authentic 10-column, 2-deck Spider Solitaire with 1, 2, or 4 suit difficulties. Real Windows XP binary running in WebAssembly.",
     "players": "1 Player",
     "rating": "4.9",
@@ -177,7 +177,7 @@
       "AI Opponents",
       "BoxedWine"
     ],
-    "coverImage": "https://images.igdb.com/igdb/image/upload/t_cover_big/co2039.jpg",
+    "coverImage": "/images/covers/solitaire-cards.jpg",
     "description": "Authentic Microsoft Hearts trick-taking card game against 3 AI opponents (Ben, Pauline, Michele). Shoot the moon!",
     "players": "1-4 Players",
     "rating": "4.7",
@@ -204,7 +204,7 @@
       "Benchmark",
       "BoxedWine"
     ],
-    "coverImage": "https://images.igdb.com/igdb/image/upload/t_cover_big/co1x4s.jpg",
+    "coverImage": "/images/wallpapers/bliss.png",
     "description": "Classic 3D OpenGL intermeshed gears demonstration running smoothly through Wine 32-bit translation and WebAssembly.",
     "players": "Demo",
     "rating": "4.8",
@@ -231,7 +231,7 @@
       "Interactive 3D",
       "BoxedWine"
     ],
-    "coverImage": "https://images.igdb.com/igdb/image/upload/t_cover_big/co1x4s.jpg",
+    "coverImage": "/images/wallpapers/bliss.png",
     "description": "Interactive real-time 3D fractal explorer demonstrating hardware-accelerated Win32 OpenGL rendering in your browser.",
     "players": "Demo",
     "rating": "4.7",
@@ -258,7 +258,7 @@
       "Win32 VM",
       "BoxedWine"
     ],
-    "coverImage": "https://images.igdb.com/igdb/image/upload/t_cover_big/co1x4s.jpg",
+    "coverImage": "/images/wallpapers/bliss.png",
     "description": "Full Windows desktop environment with Start Menu, Explorer file browser, Control Panel, and command prompt running natively via BoxedWine.",
     "players": "Desktop",
     "rating": "4.9",
