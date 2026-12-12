@@ -7627,11 +7627,17 @@ Native["com/sun/midp/rms/RecordStoreUtil.deleteFile.(Ljava/lang/String;Ljava/lan
 };
 Native["com/sun/midp/rms/RecordStoreFile.getNumberOfStores.(Ljava/lang/String;)I"] = function(addr, filenameBaseAddr) {
   var path = RECORD_STORE_BASE + "/" + J2ME.fromStringAddr(filenameBaseAddr);
+  if (!fs.exists(path)) {
+    return 0;
+  }
   return fs.list(path).length;
 };
 Native["com/sun/midp/rms/RecordStoreFile.getRecordStoreList.(Ljava/lang/String;[Ljava/lang/String;)V"] = function(addr, filenameBaseAddr, namesAddr) {
   var names = J2ME.getArrayFromAddr(namesAddr);
   var path = RECORD_STORE_BASE + "/" + J2ME.fromStringAddr(filenameBaseAddr);
+  if (!fs.exists(path)) {
+    return;
+  }
   var files = fs.list(path);
   for (var i = 0;i < files.length;i++) {
     names[i] = J2ME.newString(files[i]);
@@ -9727,8 +9733,12 @@ Native["com/nokia/mid/ui/DirectGraphicsImp.drawImage.(Ljavax/microedition/lcdui/
     }
   };
   Native["javax/microedition/lcdui/DisplayableLFImpl.setTitle0.(ILjava/lang/String;)V"] = function(addr, nativeId, titleAddr) {
-    document.getElementById("display_title").textContent = J2ME.fromStringAddr(titleAddr);
-	mytitle = J2ME.fromStringAddr(titleAddr);
+    var titleEl = document.getElementById("display_title");
+    var titleStr = J2ME.fromStringAddr(titleAddr);
+    if (titleEl) {
+      titleEl.textContent = titleStr;
+    }
+    mytitle = titleStr;
   };
   Native["javax/microedition/lcdui/CanvasLFImpl.createNativeResource0.(Ljava/lang/String;Ljava/lang/String;)I"] = function(addr, titleAddr, tickerAddr) {
     console.warn("javax/microedition/lcdui/CanvasLFImpl.createNativeResource0.(Ljava/lang/String;Ljava/lang/String;)I not implemented");
@@ -9737,22 +9747,17 @@ Native["com/nokia/mid/ui/DirectGraphicsImp.drawImage.(Ljavax/microedition/lcdui/
   };
   Native["javax/microedition/lcdui/AlertLFImpl.createNativeResource0.(Ljava/lang/String;Ljava/lang/String;I)I"] = function(addr, titleAddr, tickerAddr, type) {
     var nativeId = nextMidpDisplayableId++;
-    // var alertTemplateNode = document.getElementById("lcdui-alert");
-    // var el = alertTemplateNode.cloneNode(true);
-    // el.id = "displayable-" + nativeId;
-    // el.querySelector("h1.title").textContent = J2ME.fromStringAddr(titleAddr);
-    // alertTemplateNode.parentNode.appendChild(el);
     return nativeId;
   };
   Native["javax/microedition/lcdui/AlertLFImpl.setNativeContents0.(ILjavax/microedition/lcdui/ImageData;[ILjava/lang/String;)Z"] = function(addr, nativeId, imgIdAddr, indicatorBoundsAddr, textAddr) {
-    // var el = document.getElementById("displayable-" + nativeId);
-    // el.querySelector("p.text").textContent = J2ME.fromStringAddr(textAddr);
     return 0;
   };
   Native["javax/microedition/lcdui/AlertLFImpl.showNativeResource0.(I)V"] = function(addr, nativeId) {
     var el = document.getElementById("displayable-" + nativeId);
-    el.style.display = "block";
-    el.classList.add("visible");
+    if (el) {
+      el.style.display = "block";
+      el.classList.add("visible");
+    }
     if (currentlyFocusedTextEditor) {
       currentlyFocusedTextEditor.blur();
     }
@@ -9761,23 +9766,13 @@ Native["com/nokia/mid/ui/DirectGraphicsImp.drawImage.(Ljavax/microedition/lcdui/
   var INDEFINITE = -1;
   var CONTINUOUS_RUNNING = 2;
   Native["javax/microedition/lcdui/GaugeLFImpl.createNativeResource0.(ILjava/lang/String;IZII)I"] = function(addr, ownerId, labelAddr, layout, interactive, maxValue, initialValue) {
-    if (labelAddr !== J2ME.Constants.NULL) {
-      console.error("Expected null label");
-    }
-    if (layout !== PLAIN) {
-      console.error("Expected PLAIN layout");
-    }
-    if (interactive) {
-      console.error("Expected not interactive gauge");
-    }
-    if (maxValue !== INDEFINITE) {
-      console.error("Expected INDEFINITE maxValue");
-    }
-    if (initialValue !== CONTINUOUS_RUNNING) {
-      console.error("Expected CONTINUOUS_RUNNING initialValue");
-    }
     var el = document.getElementById("displayable-" + ownerId);
-    el.querySelector("progress").style.display = "inline";
+    if (el) {
+      var prog = el.querySelector("progress");
+      if (prog) {
+        prog.style.display = "inline";
+      }
+    }
     return nextMidpDisplayableId++;
   };
   Native["javax/microedition/lcdui/TextFieldLFImpl.createNativeResource0.(ILjava/lang/String;ILcom/sun/midp/lcdui/DynamicCharacterArray;ILjava/lang/String;)I"] = function(addr, ownerId, labelAddr, layout, bufferAddr, constraints, initialInputModeAddr) {
@@ -9817,29 +9812,26 @@ Native["com/nokia/mid/ui/DirectGraphicsImp.drawImage.(Ljavax/microedition/lcdui/
   };
 
   
-  Native["javax/microedition/lcdui/ChoiceGroupLFImpl.createNativeResource0.(ILjava/lang/String;III[Ljavax/microedition/lcdui/ChoiceGroup$CGElement;II)I"] = function(addr, name,A2,A3,A4,A6,cGElementArr,selectedIndex,A7) {
-  
-    console.log(name,J2ME.fromStringAddr(name),selectedIndex)
-
-    var commands = J2ME.getArrayFromAddr(cGElementArr);
+  Native["javax/microedition/lcdui/ChoiceGroupLFImpl.createNativeResource0.(ILjava/lang/String;III[Ljavax/microedition/lcdui/ChoiceGroup$CGElement;II)I"] = function(addr, ownerId, labelAddr, A3, A4, A6, cGElementArr, selectedIndex, A7) {
+    var commands = cGElementArr ? J2ME.getArrayFromAddr(cGElementArr) : [];
     var validCommands = [];
-    for (var i = 0;i < commands.length;i++) {
+    for (var i = 0; i < commands.length; i++) {
       if (commands[i]) {
-        validCommands.push(getHandle(commands[i]));
+        var h = getHandle(commands[i]);
+        if (h) validCommands.push(h);
       }
     }
-    
+
     var sidebarEl = document.getElementById("sidebar");
     var menu = sidebarEl ? sidebarEl.querySelector("nav ul") : null;
     var okCommand = null;
     var backCommand = null;
     var isSidebarEmpty = true;
-    validCommands.forEach(function(command) { 
-
-      var field =  command.classInfo.fields[0]
+    validCommands.forEach(function(command) {
+      var field = command.classInfo && command.classInfo.fields ? command.classInfo.fields[0] : null;
+      if (!field) return;
       var filedstring = i32[command._address + field.byteOffset >> 2];
-      var text = J2ME.fromStringAddr(filedstring);
-      console.log(text);
+      var text = J2ME.fromStringAddr(filedstring) || "";
       if (menu) {
         var li = document.createElement("li"); 
         var a = document.createElement("a");

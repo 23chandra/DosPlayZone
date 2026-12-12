@@ -3721,7 +3721,13 @@ var J2ME;
         var monitorAddr;
         // HEAD
         var lastPC = 0;
+        var interpPreemptTicks = 0;
         while (true) {
+            if (thread.nativeFrameCount === 0 && (++interpPreemptTicks & 0xFFF) === 0 && J2ME.Scheduler.shouldPreempt()) {
+                thread.set(fp, sp, pc);
+                $.yield("preemption");
+                return;
+            }
             opPC = pc, op = code[pc], pc = pc + 1 | 0;
             lastPC = opPC;
             if (!release) {
@@ -5065,13 +5071,24 @@ var J2ME;
                                 case 184 /* INVOKESTATIC */:
                                     calleeTargetMethodInfo = calleeMethodInfo;
                                     break;
-                                case 182 /* INVOKEVIRTUAL */: 
-                                    if(classInfo!=null){
+                                case 182 /* INVOKEVIRTUAL */:
+                                    if (calleeMethodInfo._isSyntheticNative) {
+                                        if (address === 0 /* NULL */) {
+                                            thread.throwException(fp, sp, opPC, 3 /* NullPointerException */);
+                                        } else {
+                                            calleeTargetMethodInfo = calleeMethodInfo;
+                                        }
+                                    } else if (classInfo != null) {
                                         calleeTargetMethodInfo = classInfo.vTable[calleeMethodInfo.vTableIndex];
                                     }
                                     break;
                                 case 185 /* INVOKEINTERFACE */:
-                                    calleeTargetMethodInfo = classInfo.iTable[calleeMethodInfo.mangledName];
+                                    if (address === 0 /* NULL */) {
+                                        thread.throwException(fp, sp, opPC, 3 /* NullPointerException */);
+                                    }
+                                    if (classInfo != null) {
+                                        calleeTargetMethodInfo = classInfo.iTable[calleeMethodInfo.mangledName];
+                                    }
                                     break;
                                 default:
                                     release || J2ME.traceWriter && J2ME.traceWriter.writeLn("Not Implemented: " + J2ME.Bytecode.getBytecodesName(op));
@@ -6473,6 +6490,9 @@ var J2ME;
         release || assert(typeof address === "number", "address is number");
         var classId = i32[address + 0 /* OBJ_CLASS_ID_OFFSET */ >> 2];
         var classInfo = J2ME.classIdToClassInfoMap[classId];
+        if (!classInfo) {
+            return null;
+        }
         release || assert(classInfo, "object has class info");
         release || assert(!classInfo.elementClass, "object isn't an array");
         if (!handleConstructors[classId]) {
@@ -6668,6 +6688,9 @@ var J2ME;
         // XXX Retrieve the characters directly from memory, without indirecting
         // through getHandle.
         var javaString = getHandle(stringAddr);
+        if (!javaString) {
+            return null;
+        }
         return fromJavaChars(javaString.value, javaString.offset, javaString.count);
     }
     J2ME.fromStringAddr = fromStringAddr;
@@ -7832,6 +7855,61 @@ var J2ME;
                         }
                         else {
                             r = classInfo.getMethodByName(name, type);
+                        }
+                        if (!r && tag !== 9 /* CONSTANT_Fieldref */) {
+                            var _clsName = classInfo.getClassNameSlow();
+                            var _mName = fromUTF8(name);
+                            var _mType = fromUTF8(type);
+                            if (_clsName === "java/util/Vector" && _mName === "add" && _mType === "(Ljava/lang/Object;)Z") {
+                                var _dataField = classInfo.getFieldByName(J2ME.toUTF8("elementData"), J2ME.toUTF8("[Ljava/lang/Object;"), false);
+                                var _countField = classInfo.getFieldByName(J2ME.toUTF8("elementCount"), J2ME.toUTF8("I"), false);
+                                var _incField = classInfo.getFieldByName(J2ME.toUTF8("capacityIncrement"), J2ME.toUTF8("I"), false);
+                                if (_dataField && _countField) {
+                                    r = {
+                                        _isSyntheticNative: true,
+                                        classInfo: classInfo,
+                                        isStatic: false,
+                                        isNative: true,
+                                        isSynchronized: false,
+                                        state: 1,
+                                        vTableIndex: -1,
+                                        signatureKinds: [0, 8],
+                                        returnKind: 0,
+                                        argumentSlots: 2,
+                                        signatureSlots: 1,
+                                        hasTwoSlotArguments: false,
+                                        implKey: "java/util/Vector.add.(Ljava/lang/Object;)Z",
+                                        stats: { interpreterCallCount: 0, backwardsBranchCount: 0 },
+                                        fn: function (vecAddr, elemAddr) {
+                                            if (!vecAddr) {
+                                                return 0;
+                                            }
+                                            var dataOff = _dataField.byteOffset;
+                                            var countOff = _countField.byteOffset;
+                                            var incOff = _incField ? _incField.byteOffset : -1;
+                                            var arrAddr = i32[vecAddr + dataOff >> 2];
+                                            var count = i32[vecAddr + countOff >> 2];
+                                            var arr = arrAddr ? J2ME.getArrayFromAddr(arrAddr) : null;
+                                            var oldCap = arr ? arr.length : 0;
+                                            if (!arr || count >= oldCap) {
+                                                var inc = incOff >= 0 ? i32[vecAddr + incOff >> 2] : 0;
+                                                var newCap = inc > 0 ? oldCap + inc : (oldCap > 0 ? oldCap * 2 : 10);
+                                                if (newCap < count + 1) newCap = count + 1;
+                                                var newArrAddr = J2ME.newObjectArray(newCap);
+                                                var newArr = J2ME.getArrayFromAddr(newArrAddr);
+                                                if (arr) {
+                                                    for (var k = 0; k < count; k++) newArr[k] = arr[k];
+                                                }
+                                                i32[vecAddr + dataOff >> 2] = newArrAddr;
+                                                arr = newArr;
+                                            }
+                                            arr[count] = elemAddr;
+                                            i32[vecAddr + countOff >> 2] = count + 1;
+                                            return 1;
+                                        }
+                                    };
+                                }
+                            }
                         }
                         if (!r) {
                             throw new J2ME.JavaRuntimeException(classInfo.getClassNameSlow() + "." + fromUTF8(name) + "." + fromUTF8(type) + " not found");
@@ -10193,7 +10271,7 @@ var J2ME;
      * have 20ms to get an event, start processing it, and render an update.
      * @const
      */
-    var MAX_WINDOW_EXECUTION_TIME = 80;
+    var MAX_WINDOW_EXECUTION_TIME = 32;
     /**
      * Number of ms between preemption checks, chosen arbitrarily.
      * @const
@@ -10267,14 +10345,16 @@ var J2ME;
             Scheduler.updateMinVirtualRuntime();
             Scheduler.processRunningQueue(directExecution);
         };
-        Scheduler.processRunningQueue = function (directExecution) {
+        Scheduler.processRunningQueue = function (directExecution, useTimerYield) {
             function run() {
                 processQueueScheduled = false;
+                var windowTimedOut = false;
                 try {
                     windowStartTime = performance.now();
                     while (runningQueue.length) {
                         var now = performance.now();
                         if (now - windowStartTime >= MAX_WINDOW_EXECUTION_TIME) {
+                            windowTimedOut = true;
                             break;
                         }
                         var ctx = runningQueue.shift();
@@ -10297,7 +10377,7 @@ var J2ME;
                 }
                 finally {
                     if (runningQueue.length) {
-                        Scheduler.processRunningQueue();
+                        Scheduler.processRunningQueue(false, windowTimedOut);
                     }
                 }
             }
@@ -10309,7 +10389,11 @@ var J2ME;
                 return;
             }
             processQueueScheduled = true;
-            window.nextTickDuringEvents(run);
+            if (useTimerYield) {
+                setTimeout(run, 0);
+            } else {
+                window.nextTickDuringEvents(run);
+            }
         };
         Scheduler.updateMinVirtualRuntime = function () {
             var virtualRuntime = minVirtualRuntime;
