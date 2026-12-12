@@ -9,7 +9,10 @@
     "dev": "astro dev --port 3000 --host 0.0.0.0",
     "build": "astro build",
     "preview": "astro preview --port 3000 --host 0.0.0.0",
-    "astro": "astro"
+    "astro": "astro",
+    "setup:nds": "node scripts/setup_nds_assets.mjs",
+    "test": "jiti src/utils/catalog.test.ts && jiti src/utils/storage.test.ts",
+    "test:nds": "node scripts/test_nds_browser.cjs"
   },
   "dependencies": {
     "@emulatorjs/emulatorjs": "^4.2.3",

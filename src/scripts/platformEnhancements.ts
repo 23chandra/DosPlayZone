@@ -7,6 +7,7 @@ import allGames, { type GameItem } from '../data/index';
 import { searchCommandPalette } from '../utils/catalog';
 import {
   buildBackupBundle,
+  clearAllCachedNdsRoms,
   clearAllSaveSlots,
   clearRecentGames,
   deleteSaveSlot,
@@ -29,11 +30,12 @@ import {
 type EmulatorManagerLike = {
   launchGame: (opts: {
     title: string;
-    system: 'java';
+    system: 'java' | 'nds';
     gameId?: string;
     fileOrUrl?: File | Blob | string;
     romUrl?: string;
     executable?: string;
+    stateBytes?: Uint8Array;
   }) => Promise<void>;
   showToast: (msg: string) => void;
   refreshFavoritesFilter?: () => void;
@@ -42,7 +44,7 @@ type EmulatorManagerLike = {
 let activeRecorder: MediaRecorder | null = null;
 let recordedChunks: Blob[] = [];
 let gamepadRafId: number | null = null;
-let listeningRemap: { system: 'java'; action: string; btn: HTMLButtonElement } | null = null;
+let listeningRemap: { system: 'java' | 'nds'; action: string; btn: HTMLButtonElement } | null = null;
 let deferredInstallPrompt: any = null;
 let cachedKeybindings: KeyBindingsConfig = getKeybindings();
 
@@ -52,6 +54,19 @@ export function getActiveKeybindings(): KeyBindingsConfig {
 
 export function findActiveEmulatorCanvas(): HTMLCanvasElement | null {
   const candidates: (HTMLCanvasElement | null)[] = [];
+
+  const ndsConsole = document.getElementById('nds-console-screen');
+  if (ndsConsole && !ndsConsole.classList.contains('hidden')) {
+    const ndsFrame = document.getElementById('nds-frame') as HTMLIFrameElement | null;
+    try {
+      const ndsCanvas = ndsFrame?.contentDocument?.querySelector('canvas') as HTMLCanvasElement | null;
+      if (ndsCanvas && ndsCanvas.width > 0 && ndsCanvas.height > 0) {
+        candidates.push(ndsCanvas);
+      }
+    } catch {
+      // ignore cross-origin
+    }
+  }
 
   const iframe = document.getElementById('j2me-frame') as HTMLIFrameElement | null;
   try {
@@ -117,7 +132,8 @@ export async function recordSaveSlot(
   gameId: string,
   gameTitle: string,
   system: string,
-  note = 'Quick Save Snapshot'
+  note = 'Quick Save Snapshot',
+  payloadBase64?: string
 ) {
   try {
     const thumbnail = captureCanvasThumbnail();
@@ -129,6 +145,7 @@ export async function recordSaveSlot(
       savedAt: Date.now(),
       thumbnail,
       note,
+      payloadBase64,
     });
     await renderSaveSlotsList();
   } catch (e) {
@@ -410,6 +427,15 @@ function setupCommandPalette(manager: EmulatorManagerLike) {
   });
 }
 
+function base64ToUint8Array(base64: string): Uint8Array {
+  const bin = atob(base64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) {
+    bytes[i] = bin.charCodeAt(i);
+  }
+  return bytes;
+}
+
 // =========================================================================
 // 4. CUSTOM KEY REMAPPER & LIVE GAMEPAD TESTER
 // =========================================================================
@@ -418,7 +444,7 @@ function setupKeyRemapperAndGamepadTester(manager: EmulatorManagerLike) {
 
   const renderBindingLabels = () => {
     document.querySelectorAll<HTMLButtonElement>('.remap-key-btn').forEach((btn) => {
-      const sys = (btn.getAttribute('data-system') || 'java') as 'java';
+      const sys = (btn.getAttribute('data-system') || 'java') as 'java' | 'nds';
       const action = btn.getAttribute('data-action') || '';
       const code = (cachedKeybindings[sys] as Record<string, string>)?.[action] || '';
       btn.textContent = formatKeyCodeLabel(code);
@@ -431,7 +457,7 @@ function setupKeyRemapperAndGamepadTester(manager: EmulatorManagerLike) {
   document.querySelectorAll<HTMLButtonElement>('.remap-key-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       renderBindingLabels();
-      const sys = (btn.getAttribute('data-system') || 'java') as 'java';
+      const sys = (btn.getAttribute('data-system') || 'java') as 'java' | 'nds';
       const action = btn.getAttribute('data-action') || '';
       listeningRemap = { system: sys, action, btn };
       btn.textContent = 'Press key...';
@@ -575,6 +601,7 @@ export async function renderSaveSlotsList(manager?: EmulatorManagerLike) {
             type="button"
             class="save-slot-launch-btn px-2.5 py-1 rounded-[6px] bg-[#0075ff] hover:brightness-110 text-[11px] font-medium text-white cursor-pointer"
             data-game-id="${slot.gameId}"
+            data-slot-id="${slot.slotId}"
           >
             Play
           </button>
@@ -595,6 +622,8 @@ export async function renderSaveSlotsList(manager?: EmulatorManagerLike) {
   listEl.querySelectorAll<HTMLButtonElement>('.save-slot-launch-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       const id = btn.getAttribute('data-game-id');
+      const slotId = btn.getAttribute('data-slot-id');
+      const matchedSlot = slots.find((s) => s.slotId === slotId);
       const found = allGames.find((g) => g.id === id);
       const mgr = manager || (window as any).emulatorManager;
       document.getElementById('controls-modal')?.classList.add('opacity-0', 'pointer-events-none');
@@ -605,6 +634,7 @@ export async function renderSaveSlotsList(manager?: EmulatorManagerLike) {
           system: found.system,
           romUrl: found.romUrl,
           executable: found.executable,
+          stateBytes: matchedSlot?.payloadBase64 ? base64ToUint8Array(matchedSlot.payloadBase64) : undefined,
         });
       }
     });
@@ -720,6 +750,7 @@ function setupSaveExportImportAndClear(manager: EmulatorManagerLike) {
 
     localStorage.clear();
     await clearAllSaveSlots();
+    await clearAllCachedNdsRoms();
     cachedKeybindings = getKeybindings();
     syncFavoritesUI();
     renderContinuePlaying(manager);

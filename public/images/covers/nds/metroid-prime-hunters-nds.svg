@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 320" width="480" height="320">
+  <defs>
+    <linearGradient id="bg_metroid-prime-hunters-nds" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#09090b"/>
+      <stop offset="55%" stop-color="#18122b"/>
+      <stop offset="100%" stop-color="#b45309"/>
+    </linearGradient>
+    <radialGradient id="glow_metroid-prime-hunters-nds" cx="82%" cy="24%" r="55%">
+      <stop offset="0%" stop-color="#22d3ee" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#22d3ee" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="dots_metroid-prime-hunters-nds" x="0" y="0" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#ffffff" fill-opacity="0.06"/>
+    </pattern>
+  </defs>
+
+  <rect width="480" height="320" fill="url(#bg_metroid-prime-hunters-nds)"/>
+  <rect width="480" height="320" fill="url(#dots_metroid-prime-hunters-nds)"/>
+  <rect width="480" height="320" fill="url(#glow_metroid-prime-hunters-nds)"/>
+
+  <!-- Subtle Dual-Screen NDS Silhouette -->
+  <g transform="translate(332, 34)" opacity="0.24">
+    <rect x="0" y="0" width="112" height="72" rx="8" fill="#000000" stroke="#ffffff" stroke-width="2"/>
+    <rect x="8" y="8" width="96" height="56" rx="4" fill="#22d3ee" fill-opacity="0.22"/>
+    <rect x="16" y="78" width="80" height="4" rx="2" fill="#ffffff"/>
+    <rect x="0" y="88" width="112" height="72" rx="8" fill="#000000" stroke="#ffffff" stroke-width="2"/>
+    <rect x="8" y="96" width="96" height="56" rx="4" fill="#22d3ee" fill-opacity="0.14"/>
+  </g>
+
+  <!-- Top System Pill -->
+  <rect x="36" y="34" width="142" height="26" rx="13" fill="#000000" fill-opacity="0.55" stroke="#ffffff" stroke-opacity="0.18"/>
+  <circle cx="52" cy="47" r="4" fill="#22d3ee"/>
+  <text x="64" y="51" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="11" font-weight="700" letter-spacing="0.8" fill="#ffffff">NINTENDO DS</text>
+
+  <!-- Sub-label -->
+  <text x="36" y="132" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="11" font-weight="700" letter-spacing="1.8" fill="#22d3ee">3D SCI-FI FPS</text>
+
+  <!-- Main Title -->
+  <text x="36" y="168" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="28" font-weight="800" letter-spacing="-0.8" fill="#ffffff">Metroid Prime</text>
+  <text x="36" y="202" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="28" font-weight="800" letter-spacing="-0.8" fill="#ffffff">Hunters</text>
+
+  <!-- Bottom Metadata Bar -->
+  <line x1="36" y1="264" x2="444" y2="264" stroke="#ffffff" stroke-opacity="0.14"/>
+  <text x="36" y="290" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="12" font-weight="600" fill="#d4d4d8">First-Person Sci-Fi Shooter • 2006</text>
+  <rect x="362" y="274" width="82" height="24" rx="6" fill="#22d3ee" fill-opacity="0.22" stroke="#22d3ee" stroke-opacity="0.55"/>
+  <text x="403" y="290" text-anchor="middle" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="10.5" font-weight="700" fill="#ffffff">NDS ROM</text>
+</svg>

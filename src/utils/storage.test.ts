@@ -91,7 +91,7 @@ test('recent games records play counts, deduplicates, and preserves MRU order', 
   assert.deepEqual(getRecentGames(store), []);
 });
 
-test('keybindings save, merge, format, and reset defaults', () => {
+test('keybindings save, merge, format, and reset defaults for both Java and NDS', () => {
   const store = createMemoryStore();
   assert.deepEqual(getKeybindings(store), DEFAULT_KEYBINDINGS);
 
@@ -99,28 +99,33 @@ test('keybindings save, merge, format, and reset defaults', () => {
     {
       ...DEFAULT_KEYBINDINGS,
       java: { ...DEFAULT_KEYBINDINGS.java, up: 'KeyW', fire: 'KeyJ' },
+      nds: { ...DEFAULT_KEYBINDINGS.nds, a: 'KeyK', mic: 'KeyN' },
     },
     store
   );
   assert.equal(updated.java.up, 'KeyW');
+  assert.equal(updated.nds.a, 'KeyK');
+  assert.equal(updated.nds.mic, 'KeyN');
   assert.equal(formatKeyCodeLabel('KeyW'), 'W');
   assert.equal(formatKeyCodeLabel('ControlLeft'), 'L-Ctrl');
 
   const reset = resetKeybindings(store);
   assert.equal(reset.java.up, 'ArrowUp');
+  assert.equal(reset.nds.a, 'KeyX');
 });
 
-test('backup bundle builds and validates save data cleanly', () => {
+test('backup bundle builds and validates save data cleanly (including legacy Java-only backups)', () => {
   const store = createMemoryStore();
   toggleFavoriteId('bounce-tales', store);
   const bundle = buildBackupBundle(
     [
       {
         slotId: 'slot-1',
-        gameId: 'bounce-tales',
-        gameTitle: 'Bounce Tales (Nokia)',
-        system: 'java',
+        gameId: 'mario-kart-ds',
+        gameTitle: 'Mario Kart DS',
+        system: 'nds',
         savedAt: 123456,
+        payloadBase64: 'AAAA',
       },
     ],
     store
@@ -129,5 +134,17 @@ test('backup bundle builds and validates save data cleanly', () => {
   assert.ok(parsed);
   assert.deepEqual(parsed.favorites, ['bounce-tales']);
   assert.equal(parsed.saveSlots.length, 1);
+  assert.equal(parsed.keybindings.nds.a, DEFAULT_KEYBINDINGS.nds.a);
+
+  const legacy = validateBackupBundle({
+    version: 1,
+    favorites: ['bounce-tales'],
+    recents: [],
+    keybindings: { java: { ...DEFAULT_KEYBINDINGS.java, fire: 'Space' } },
+    saveSlots: [],
+  });
+  assert.ok(legacy);
+  assert.equal(legacy.keybindings.java.fire, 'Space');
+  assert.equal(legacy.keybindings.nds.a, DEFAULT_KEYBINDINGS.nds.a);
   assert.equal(validateBackupBundle({ version: 99 }), null);
 });

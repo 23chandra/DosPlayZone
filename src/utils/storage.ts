@@ -18,6 +18,22 @@ export interface KeyBindingsConfig {
     lsk: string;
     rsk: string;
   };
+  nds: {
+    up: string;
+    down: string;
+    left: string;
+    right: string;
+    a: string;
+    b: string;
+    x: string;
+    y: string;
+    l: string;
+    r: string;
+    start: string;
+    select: string;
+    mic: string;
+    swapScreen: string;
+  };
 }
 
 export interface SaveSlotRecord {
@@ -37,6 +53,8 @@ export const STORAGE_KEYS = {
   keybindings: 'dpz_keybindings_v1',
   crtMode: 'dpz_crt_mode',
   audioVolume: 'dpz_audio_volume',
+  ndsCore: 'dpz_nds_core',
+  ndsLayout: 'dpz_nds_layout',
 } as const;
 
 export const DEFAULT_KEYBINDINGS: KeyBindingsConfig = {
@@ -48,6 +66,22 @@ export const DEFAULT_KEYBINDINGS: KeyBindingsConfig = {
     fire: 'Enter',
     lsk: 'KeyQ',
     rsk: 'KeyE',
+  },
+  nds: {
+    up: 'ArrowUp',
+    down: 'ArrowDown',
+    left: 'ArrowLeft',
+    right: 'ArrowRight',
+    a: 'KeyX',
+    b: 'KeyZ',
+    x: 'KeyS',
+    y: 'KeyA',
+    l: 'KeyQ',
+    r: 'KeyW',
+    start: 'Enter',
+    select: 'ShiftRight',
+    mic: 'KeyM',
+    swapScreen: 'Tab',
   },
 };
 
@@ -155,6 +189,7 @@ export function getKeybindings(store?: KeyValueStore): KeyBindingsConfig {
     const parsed = JSON.parse(raw);
     return {
       java: { ...DEFAULT_KEYBINDINGS.java, ...(parsed?.java || {}) },
+      nds: { ...DEFAULT_KEYBINDINGS.nds, ...(parsed?.nds || {}) },
     };
   } catch {
     return structuredClone(DEFAULT_KEYBINDINGS);
@@ -166,7 +201,8 @@ export function saveKeybindings(
   store?: KeyValueStore
 ): KeyBindingsConfig {
   const merged: KeyBindingsConfig = {
-    java: { ...DEFAULT_KEYBINDINGS.java, ...config.java },
+    java: { ...DEFAULT_KEYBINDINGS.java, ...(config.java || {}) },
+    nds: { ...DEFAULT_KEYBINDINGS.nds, ...(config.nds || {}) },
   };
   const s = resolveStore(store);
   if (s) {
@@ -295,6 +331,104 @@ export async function clearAllSaveSlots(): Promise<void> {
   }
 }
 
+// =========================================================================
+// IndexedDB Cached NDS ROMs (User-supplied local ROMs remembered locally)
+// =========================================================================
+const NDS_ROM_DB_NAME = 'dosplayzone_nds_roms_v1';
+const NDS_ROM_STORE = 'nds_roms';
+
+export interface CachedNdsRomRecord {
+  gameId: string;
+  fileName: string;
+  sizeBytes: number;
+  cachedAt: number;
+  blob: Blob;
+}
+
+function openNdsRomDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    if (typeof indexedDB === 'undefined') {
+      reject(new Error('IndexedDB unavailable'));
+      return;
+    }
+    const req = indexedDB.open(NDS_ROM_DB_NAME, 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(NDS_ROM_STORE)) {
+        db.createObjectStore(NDS_ROM_STORE, { keyPath: 'gameId' });
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+export async function putCachedNdsRom(record: CachedNdsRomRecord): Promise<void> {
+  const db = await openNdsRomDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(NDS_ROM_STORE, 'readwrite');
+    tx.objectStore(NDS_ROM_STORE).put(record);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+export async function getCachedNdsRom(gameId: string): Promise<CachedNdsRomRecord | null> {
+  try {
+    const db = await openNdsRomDb();
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(NDS_ROM_STORE, 'readonly');
+      const req = tx.objectStore(NDS_ROM_STORE).get(gameId);
+      req.onsuccess = () => resolve((req.result as CachedNdsRomRecord | undefined) || null);
+      req.onerror = () => reject(req.error);
+    });
+  } catch {
+    return null;
+  }
+}
+
+export async function deleteCachedNdsRom(gameId: string): Promise<void> {
+  try {
+    const db = await openNdsRomDb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(NDS_ROM_STORE, 'readwrite');
+      tx.objectStore(NDS_ROM_STORE).delete(gameId);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  } catch {
+    // ignore if unavailable
+  }
+}
+
+export async function listCachedNdsRomIds(): Promise<string[]> {
+  try {
+    const db = await openNdsRomDb();
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(NDS_ROM_STORE, 'readonly');
+      const req = tx.objectStore(NDS_ROM_STORE).getAllKeys();
+      req.onsuccess = () => resolve((req.result as string[]) || []);
+      req.onerror = () => reject(req.error);
+    });
+  } catch {
+    return [];
+  }
+}
+
+export async function clearAllCachedNdsRoms(): Promise<void> {
+  try {
+    const db = await openNdsRomDb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(NDS_ROM_STORE, 'readwrite');
+      tx.objectStore(NDS_ROM_STORE).clear();
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  } catch {
+    // ignore if unavailable
+  }
+}
+
 export interface BackupBundle {
   version: 1;
   exportedAt: string;
@@ -341,6 +475,7 @@ export function validateBackupBundle(raw: unknown): BackupBundle | null {
     keybindings: obj.keybindings
       ? {
           java: { ...DEFAULT_KEYBINDINGS.java, ...(obj.keybindings.java || {}) },
+          nds: { ...DEFAULT_KEYBINDINGS.nds, ...(obj.keybindings.nds || {}) },
         }
       : structuredClone(DEFAULT_KEYBINDINGS),
     preferences: {

@@ -1,6 +1,14 @@
-// emulatorManager.ts - Client-side orchestration for Java (J2ME) Retro Web Emulator
-import gamesCatalog from '../data/index';
-import { getFavoriteIds, STORAGE_KEYS } from '../utils/storage';
+// emulatorManager.ts - Client-side orchestration for Nintendo DS & Java (J2ME) Web Emulators
+import JSZip from 'jszip';
+import gamesCatalog, { type GameSystem } from '../data/index';
+import {
+  getCachedNdsRom,
+  getFavoriteIds,
+  listCachedNdsRomIds,
+  listSaveSlots,
+  putCachedNdsRom,
+  STORAGE_KEYS,
+} from '../utils/storage';
 import {
   getActiveKeybindings,
   initPlatformEnhancements,
@@ -10,55 +18,102 @@ import {
 
 export interface LaunchOptions {
   title: string;
-  system: 'java';
+  system: GameSystem;
   gameId?: string;
   fileOrUrl?: File | Blob | string;
   romUrl?: string;
   executable?: string;
+  core?: 'desmume2015' | 'melonds';
+  screenLayout?: string;
+  stateBytes?: Uint8Array;
+}
+
+function uint8ToBase64(bytes: Uint8Array): string {
+  let binary = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
+
+function base64ToUint8(b64: string): Uint8Array {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) {
+    out[i] = bin.charCodeAt(i);
+  }
+  return out;
 }
 
 class EmulatorManager {
-  private activeSystem: 'java' | null = null;
-  private currentRunner: { system: 'java'; stop: () => Promise<void>; exit: () => Promise<void> } | null = null;
+  private activeSystem: GameSystem | null = null;
+  private currentRunner: { system: GameSystem; stop: () => Promise<void>; exit: () => Promise<void> } | null = null;
   private isMuted: boolean = false;
   private isCrtEnabled: boolean = false;
   private isSidebarCollapsed: boolean = false;
   private masterVolume: number = 1.0;
   private activeLaunchOptions: LaunchOptions | null = null;
   public currentSpeedMultiplier: number = 1.0;
+  private ndsCore: 'desmume2015' | 'melonds' = 'desmume2015';
+  private ndsLayout: string = 'top/bottom';
+  private ndsMessageListener: ((e: MessageEvent) => void) | null = null;
+  private pendingNdsSaveResolve: ((bytes: Uint8Array | null) => void) | null = null;
+  private lastNdsStateBytes: Uint8Array | null = null;
 
   // Unified Library Filter & Discovery State
   private libState = {
+    system: 'all' as 'all' | GameSystem,
     genreCategory: 'all',
     era: 'all',
     tag: 'all',
     search: '',
     sort: 'featured',
     favoritesOnly: false,
+    instantOnly: false,
     page: 1,
   };
   private readonly pageSize: number = 22;
+
+  private initialized = false;
 
   constructor() {
     this.bindEvents();
   }
 
-  private bindEvents() {
-    if (typeof window === 'undefined') return;
+  private safeInitStep(name: string, fn: () => void) {
+    try {
+      fn();
+    } catch (error) {
+      console.error(`[DosPlayZone] Failed to initialize ${name}:`, error);
+    }
+  }
 
-    window.addEventListener('DOMContentLoaded', () => {
-      this.setupSidebarResponsive();
-      this.setupHeaderSearch();
-      this.setupGamepadDetection();
-      this.setupHeroDropzone();
-      this.setupUploadHandlers();
-      this.setupPlayerControls();
-      this.setupFilterTabs();
-      this.setupViewSwitcher();
-      this.setupHeroSwitchers();
-      this.setupControlsModal();
-      initPlatformEnhancements(this);
-    });
+  private bindEvents() {
+    if (typeof window === 'undefined' || typeof document === 'undefined') return;
+
+    const init = () => {
+      if (this.initialized) return;
+      this.initialized = true;
+
+      this.safeInitStep('sidebar', () => this.setupSidebarResponsive());
+      this.safeInitStep('header search', () => this.setupHeaderSearch());
+      this.safeInitStep('gamepad', () => this.setupGamepadDetection());
+      this.safeInitStep('hero dropzone', () => this.setupHeroDropzone());
+      this.safeInitStep('upload handlers', () => this.setupUploadHandlers());
+      this.safeInitStep('player controls', () => this.setupPlayerControls());
+      this.safeInitStep('filter tabs', () => this.setupFilterTabs());
+      this.safeInitStep('view switcher', () => this.setupViewSwitcher());
+      this.safeInitStep('hero switchers', () => this.setupHeroSwitchers());
+      this.safeInitStep('controls modal', () => this.setupControlsModal());
+      this.safeInitStep('platform enhancements', () => initPlatformEnhancements(this));
+    };
+
+    if (document.readyState === 'loading') {
+      window.addEventListener('DOMContentLoaded', init, { once: true });
+    } else {
+      init();
+    }
   }
 
   public refreshFavoritesFilter() {
@@ -301,63 +356,104 @@ class EmulatorManager {
     });
   }
 
-  private async processUserFile(file: File) {
+  private async detectFileSystem(file: File): Promise<'nds' | 'java' | null> {
     const ext = file.name.split('.').pop()?.toLowerCase() || '';
-    if (!['jar', 'jad'].includes(ext)) {
-      this.showToast('Only Java J2ME (.jar / .jad) files are supported');
+    if (ext === 'nds' || ext === '7z') return 'nds';
+    if (ext === 'jar' || ext === 'jad') return 'java';
+    if (ext === 'zip') {
+      try {
+        const zip = await JSZip.loadAsync(await file.arrayBuffer());
+        const entries = Object.keys(zip.files).filter((k) => !zip.files[k].dir && !k.includes('__MACOSX'));
+        if (entries.some((k) => k.toLowerCase().endsWith('.nds'))) return 'nds';
+        if (entries.some((k) => /\.(jar|jad)$/i.test(k))) return 'java';
+      } catch {
+        // fallback to nds for generic .zip ROMs
+      }
+      return 'nds';
+    }
+    return null;
+  }
+
+  private async processUserFile(file: File) {
+    const detected = await this.detectFileSystem(file);
+    if (!detected) {
+      this.showToast('Supported formats: Nintendo DS (.nds, .zip, .7z) or Java (.jar, .jad)');
       return;
     }
 
-    this.showToast(`Loaded ${file.name} for Java (J2ME)`);
+    const label = detected === 'nds' ? 'Nintendo DS' : 'Java (J2ME)';
+    this.showToast(`Loaded ${file.name} for ${label}`);
     await this.launchGame({
-      title: file.name,
-      system: 'java',
+      title: file.name.replace(/\.(nds|zip|7z|jar|jad)$/i, ''),
+      system: detected,
       fileOrUrl: file,
     });
   }
 
-  // Core Java J2ME Game Launcher
+  // Unified Dual-Console Game Launcher (Nintendo DS + Java J2ME)
   public async launchGame(options: LaunchOptions) {
     const catalogMatch = options.gameId ? gamesCatalog.find((g) => g.id === options.gameId) : undefined;
+    const resolvedSystem: GameSystem = options.system || catalogMatch?.system || 'java';
     const mergedOptions: LaunchOptions = {
       ...options,
-      title: options.title || catalogMatch?.title || 'Java Game',
-      system: 'java',
+      title: options.title || catalogMatch?.title || (resolvedSystem === 'nds' ? 'Nintendo DS Game' : 'Java Game'),
+      system: resolvedSystem,
       romUrl: options.romUrl ?? catalogMatch?.romUrl,
       executable: options.executable ?? catalogMatch?.executable,
+      core: options.core ?? catalogMatch?.core,
+      screenLayout: options.screenLayout ?? catalogMatch?.screenLayout,
     };
     this.activeLaunchOptions = { ...mergedOptions };
 
-    recordGamePlay(mergedOptions.gameId, mergedOptions.title, 'java');
+    recordGamePlay(mergedOptions.gameId, mergedOptions.title, resolvedSystem);
 
     const playerModal = document.getElementById('player-modal');
     const titleEl = document.getElementById('player-game-title');
     const badgeEl = document.getElementById('player-system-badge');
     const loader = document.getElementById('emulator-loader');
     const loaderStatus = document.getElementById('loader-status');
+    const loaderSubstatus = document.getElementById('loader-substatus');
+    const nokiaScreen = document.getElementById('nokia-mobile-screen');
+    const ndsScreen = document.getElementById('nds-console-screen');
 
     if (!playerModal) return;
 
     playerModal.classList.remove('opacity-0', 'pointer-events-none');
     if (titleEl) titleEl.textContent = mergedOptions.title;
-    if (badgeEl) badgeEl.textContent = 'JAVA J2ME';
-    if (loader) loader.classList.remove('hidden');
-    if (loaderStatus) loaderStatus.textContent = 'Booting Java (J2ME) Virtual Machine...';
+    if (badgeEl) badgeEl.textContent = resolvedSystem === 'nds' ? 'NINTENDO DS' : 'JAVA J2ME';
 
-    this.activeSystem = 'java';
+    if (resolvedSystem === 'nds') {
+      nokiaScreen?.classList.add('hidden');
+      ndsScreen?.classList.remove('hidden');
+      if (loaderStatus) loaderStatus.textContent = 'Booting Nintendo DS Core...';
+      if (loaderSubstatus) loaderSubstatus.textContent = 'Initializing Dual-Screen 256×384 WebAssembly runtime';
+    } else {
+      ndsScreen?.classList.add('hidden');
+      nokiaScreen?.classList.remove('hidden');
+      if (loaderStatus) loaderStatus.textContent = 'Booting Java (J2ME) Virtual Machine...';
+      if (loaderSubstatus) loaderSubstatus.textContent = 'Initializing Nokia 240×320 MIDP 2.0 runtime';
+    }
+
+    if (loader) loader.classList.remove('hidden');
+
+    this.activeSystem = resolvedSystem;
 
     await this.stopActiveRunner();
 
     try {
-      await this.startJavaGame(mergedOptions);
-      this.showToast(`Active: ${mergedOptions.title}`);
+      if (resolvedSystem === 'nds') {
+        await this.startNdsGame(mergedOptions);
+      } else {
+        await this.startJavaGame(mergedOptions);
+        this.showToast(`Active: ${mergedOptions.title}`);
+        setTimeout(() => {
+          loader?.classList.add('hidden');
+        }, 650);
+      }
     } catch (err) {
-      console.error('[DosPlayZone] Java J2ME launch error:', err);
-      this.showToast('Could not start Java J2ME core');
-    } finally {
-      setTimeout(() => {
-        loader?.classList.add('hidden');
-      }, 650);
+      console.error(`[DosPlayZone] ${resolvedSystem} launch error:`, err);
+      this.showToast(`Could not start ${resolvedSystem === 'nds' ? 'Nintendo DS' : 'Java J2ME'} core`);
+      loader?.classList.add('hidden');
     }
   }
 
@@ -666,15 +762,328 @@ class EmulatorManager {
     }, 4000);
   }
 
+  private applyNdsLayoutUi(layout: string) {
+    this.ndsLayout = layout;
+    const screenFrame = document.getElementById('nds-screen-frame');
+    if (screenFrame) {
+      screenFrame.classList.remove('nds-layout-vertical', 'nds-layout-horizontal', 'nds-layout-single');
+      if (layout === 'left/right' || layout === 'right/left') {
+        screenFrame.classList.add('nds-layout-horizontal');
+      } else if (layout === 'top only' || layout === 'bottom only') {
+        screenFrame.classList.add('nds-layout-single');
+      } else {
+        screenFrame.classList.add('nds-layout-vertical');
+      }
+    }
+
+    document.querySelectorAll('.nds-layout-btn').forEach((btn) => {
+      const btnLayout = btn.getAttribute('data-nds-layout');
+      const active = btnLayout === layout || (layout === 'bottom/top' && btnLayout === 'top/bottom');
+      btn.classList.toggle('bg-[#0075ff]', active);
+      btn.classList.toggle('text-[#ffffff]', active);
+      btn.classList.toggle('bg-[#292929]', !active);
+      btn.classList.toggle('text-[#999999]', !active);
+    });
+  }
+
+  private showNdsRomOverlay(options: LaunchOptions) {
+    const loader = document.getElementById('emulator-loader');
+    const overlay = document.getElementById('nds-rom-overlay');
+    const titleEl = document.getElementById('nds-rom-overlay-title');
+    const descEl = document.getElementById('nds-rom-overlay-desc');
+    const selectBtn = document.getElementById('nds-byo-select-btn');
+    const fileInput = document.getElementById('nds-byo-file-input') as HTMLInputElement | null;
+    const rememberChk = document.getElementById('nds-remember-rom-chk') as HTMLInputElement | null;
+    const browseInstant = document.getElementById('nds-browse-instant-link');
+
+    loader?.classList.add('hidden');
+    if (!overlay) return;
+
+    if (titleEl) titleEl.textContent = `Load ${options.title} (.NDS)`;
+    if (descEl) {
+      descEl.textContent =
+        `Retail Nintendo DS titles like ${options.title} are copyrighted and cannot be bundled on our server. Pick your own .nds, .zip, or .7z backup file to play in browser — or launch a 1-click Instant-Play NDS game below:`;
+    }
+    overlay.classList.remove('hidden');
+
+    overlay.querySelectorAll('.nds-quick-instant-btn').forEach((btn) => {
+      (btn as HTMLElement).onclick = () => {
+        const quickId = btn.getAttribute('data-quick-id');
+        const matched = quickId ? gamesCatalog.find((g) => g.id === quickId) : undefined;
+        if (!matched) return;
+        overlay.classList.add('hidden');
+        this.launchGame({
+          gameId: matched.id,
+          title: matched.title,
+          system: matched.system,
+          romUrl: matched.romUrl,
+          core: matched.core,
+          screenLayout: matched.screenLayout,
+        });
+      };
+    });
+
+    if (browseInstant) {
+      browseInstant.onclick = () => {
+        this.activeSystem = null;
+        this.stopActiveRunner();
+        document.getElementById('player-modal')?.classList.add('opacity-0', 'pointer-events-none');
+      };
+    }
+
+    if (selectBtn && fileInput) {
+      selectBtn.onclick = () => fileInput.click();
+      fileInput.value = '';
+      fileInput.onchange = async () => {
+        const picked = fileInput.files?.[0];
+        if (!picked) return;
+        overlay.classList.add('hidden');
+        if (rememberChk?.checked && options.gameId) {
+          try {
+            await putCachedNdsRom({
+              gameId: options.gameId,
+              fileName: picked.name,
+              sizeBytes: picked.size,
+              cachedAt: Date.now(),
+              blob: picked,
+            });
+            this.showToast(`Saved ${picked.name} in browser cache for 1-click play`);
+          } catch (e) {
+            console.warn('[DosPlayZone] Could not cache NDS ROM in IndexedDB:', e);
+          }
+        }
+        await this.launchGame({
+          ...options,
+          fileOrUrl: picked,
+        });
+      };
+    }
+  }
+
+  private async startNdsGame(options: LaunchOptions) {
+    const ndsFrame = document.getElementById('nds-frame') as HTMLIFrameElement | null;
+    const overlay = document.getElementById('nds-rom-overlay');
+    const loader = document.getElementById('emulator-loader');
+    const loaderStatus = document.getElementById('loader-status');
+    const loaderSubstatus = document.getElementById('loader-substatus');
+    const progressBox = document.getElementById('loader-progress-box');
+    const progressBar = document.getElementById('loader-progress-bar');
+    const progressPct = document.getElementById('loader-progress-pct');
+    const progressBytes = document.getElementById('loader-progress-bytes');
+    const progressDetail = document.getElementById('loader-progress-detail');
+    const playerFps = document.getElementById('player-fps');
+    const playerRes = document.getElementById('player-res');
+    const coreSelect = document.getElementById('nds-core-select') as HTMLSelectElement | null;
+    const virtualPad = document.getElementById('nds-virtual-pad');
+
+    overlay?.classList.add('hidden');
+    this.lastNdsStateBytes = options.stateBytes || null;
+
+    let savedCore: 'desmume2015' | 'melonds' = 'desmume2015';
+    let savedLayout = 'top/bottom';
+    try {
+      const storedCore = localStorage.getItem(STORAGE_KEYS.ndsCore);
+      if (storedCore === 'melonds' || storedCore === 'desmume2015') savedCore = storedCore;
+      const storedLayout = localStorage.getItem(STORAGE_KEYS.ndsLayout);
+      if (storedLayout) savedLayout = storedLayout;
+    } catch {}
+
+    this.ndsCore = options.core || savedCore;
+    this.ndsLayout = options.screenLayout || savedLayout;
+    if (coreSelect) coreSelect.value = this.ndsCore;
+    this.applyNdsLayoutUi(this.ndsLayout);
+
+    if (playerFps) playerFps.textContent = '60 FPS';
+    if (playerRes) playerRes.textContent = `256×384 (${this.ndsCore === 'melonds' ? 'melonDS' : 'DeSmuME 2015'})`;
+
+    this.currentSpeedMultiplier = 1.0;
+    this.updateSpeedUI();
+
+    const isTouchDevice =
+      typeof window !== 'undefined' &&
+      (window.matchMedia?.('(pointer: coarse)').matches || navigator.maxTouchPoints > 0);
+    if (virtualPad) {
+      virtualPad.classList.toggle('hidden', !isTouchDevice);
+    }
+
+    if (loader) loader.classList.remove('hidden');
+    if (loaderStatus) loaderStatus.textContent = `Booting ${this.ndsCore === 'melonds' ? 'melonDS' : 'DeSmuME 2015'} Core...`;
+    if (loaderSubstatus) loaderSubstatus.textContent = `Preparing Nintendo DS dual screens for ${options.title}`;
+    if (progressBox) progressBox.classList.remove('hidden');
+    if (progressBar) progressBar.style.width = '12%';
+    if (progressPct) progressPct.textContent = '12%';
+    if (progressDetail) progressDetail.textContent = 'Resolving NDS ROM...';
+    if (progressBytes) progressBytes.textContent = 'Initializing...';
+
+    // 1. Resolve ROM File / Blob (always ensure a proper .nds / .zip / .7z File name for RetroArch)
+    let romData: File | null = null;
+    const ensureFileWithExt = (blobOrFile: Blob | File, fallbackName: string): File => {
+      if (blobOrFile instanceof File && /\.(nds|zip|7z|rar)$/i.test(blobOrFile.name)) {
+        return blobOrFile;
+      }
+      const cleanStem = (fallbackName || 'game').replace(/[^a-zA-Z0-9._-]+/g, '_');
+      const finalName = /\.(nds|zip|7z|rar)$/i.test(cleanStem) ? cleanStem : `${cleanStem}.nds`;
+      return new File([blobOrFile], finalName, { type: 'application/octet-stream' });
+    };
+
+    if (options.fileOrUrl instanceof File || options.fileOrUrl instanceof Blob) {
+      romData = ensureFileWithExt(options.fileOrUrl, options.title);
+    } else if (options.gameId) {
+      const cached = await getCachedNdsRom(options.gameId);
+      if (cached && cached.blob) {
+        romData = ensureFileWithExt(cached.blob, cached.fileName || options.gameId);
+        if (progressDetail) progressDetail.textContent = `Loaded cached ROM (${cached.fileName})`;
+      }
+    }
+
+    if (!romData && options.romUrl) {
+      try {
+        if (progressDetail) progressDetail.textContent = `Downloading ${options.title}...`;
+        const response = await fetch(options.romUrl);
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const urlFileName = options.romUrl.split('/').pop()?.split('?')[0] || `${options.gameId || 'game'}.nds`;
+        const totalBytes = Number(response.headers.get('content-length')) || 0;
+        let loadedBytes = 0;
+        if (response.body && totalBytes > 0) {
+          const reader = response.body.getReader();
+          const chunks: Uint8Array[] = [];
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            if (value) {
+              chunks.push(value);
+              loadedBytes += value.length;
+              const pct = Math.min(95, Math.round((loadedBytes / totalBytes) * 100));
+              if (progressBar) progressBar.style.width = `${pct}%`;
+              if (progressPct) progressPct.textContent = `${pct}%`;
+              if (progressBytes) {
+                progressBytes.textContent = `${(loadedBytes / (1024 * 1024)).toFixed(2)} MB / ${(totalBytes / (1024 * 1024)).toFixed(2)} MB`;
+              }
+            }
+          }
+          const merged = new Uint8Array(loadedBytes);
+          let offset = 0;
+          for (const chunk of chunks) {
+            merged.set(chunk, offset);
+            offset += chunk.length;
+          }
+          romData = ensureFileWithExt(new Blob([merged.buffer]), urlFileName);
+        } else {
+          const buf = await response.arrayBuffer();
+          romData = ensureFileWithExt(new Blob([buf]), urlFileName);
+        }
+      } catch (err) {
+        console.warn('[DosPlayZone] Could not download NDS ROM URL:', err);
+        this.showToast('Could not fetch remote ROM — select a local .nds file');
+        this.showNdsRomOverlay(options);
+        return;
+      }
+    }
+
+    if (!romData) {
+      this.showNdsRomOverlay(options);
+      return;
+    }
+
+    // 2. Wire Iframe Boot & Message Bridge
+    if (progressBar) progressBar.style.width = '100%';
+    if (progressPct) progressPct.textContent = '100%';
+    if (progressDetail) progressDetail.textContent = 'Compiling WebAssembly Core...';
+
+    const cleanup = async () => {
+      if (this.ndsMessageListener) {
+        window.removeEventListener('message', this.ndsMessageListener);
+        this.ndsMessageListener = null;
+      }
+      if (this.pendingNdsSaveResolve) {
+        this.pendingNdsSaveResolve(null);
+        this.pendingNdsSaveResolve = null;
+      }
+      if (ndsFrame) ndsFrame.src = 'about:blank';
+      overlay?.classList.add('hidden');
+    };
+
+    this.currentRunner = {
+      system: 'nds',
+      stop: cleanup,
+      exit: cleanup,
+    };
+
+    if (!ndsFrame) return;
+
+    this.ndsMessageListener = (event: MessageEvent) => {
+      if (event.origin !== window.location.origin) return;
+      const msg = event.data;
+      if (!msg || typeof msg !== 'object') return;
+
+      if (msg.type === 'nds-player-ready') {
+        ndsFrame.contentWindow?.postMessage(
+          {
+            type: 'nds-boot',
+            payload: {
+              title: options.title,
+              gameId: options.gameId || options.title,
+              core: this.ndsCore,
+              layout: this.ndsLayout,
+              volume: this.isMuted ? 0 : this.masterVolume,
+              romData,
+              keybindings: getActiveKeybindings().nds,
+              stateBytes: options.stateBytes || null,
+            },
+          },
+          window.location.origin
+        );
+      } else if (msg.type === 'nds-started') {
+        loader?.classList.add('hidden');
+        this.showToast(`Active: ${options.title} (${this.ndsCore === 'melonds' ? 'melonDS' : 'DeSmuME 2015'})`);
+        ndsFrame.focus?.();
+      } else if (msg.type === 'nds-error') {
+        loader?.classList.add('hidden');
+        this.showToast(msg.message || 'Nintendo DS core failed to start');
+      } else if (msg.type === 'nds-state-saved') {
+        if (this.pendingNdsSaveResolve) {
+          this.pendingNdsSaveResolve(msg.stateBytes ? new Uint8Array(msg.stateBytes) : null);
+          this.pendingNdsSaveResolve = null;
+        }
+      } else if (msg.type === 'nds-state-loaded') {
+        this.showToast('NDS Save State loaded!');
+      } else if (msg.type === 'nds-state-error') {
+        if (this.pendingNdsSaveResolve) {
+          this.pendingNdsSaveResolve(null);
+          this.pendingNdsSaveResolve = null;
+        }
+        this.showToast('Save state operation failed');
+      }
+    };
+
+    window.addEventListener('message', this.ndsMessageListener);
+    ndsFrame.src = `/emulators/nds/player.html?_t=${Date.now()}`;
+
+    // Fail-safe auto hide loader if core boots silently
+    setTimeout(() => {
+      if (this.activeSystem === 'nds') {
+        loader?.classList.add('hidden');
+      }
+    }, 15000);
+  }
+
   public setSpeed(multiplier: number) {
     this.currentSpeedMultiplier = multiplier;
     (window as any).__emulatorSpeed = multiplier;
 
-    const j2meFrame = document.getElementById('j2me-frame') as HTMLIFrameElement | null;
-    if (j2meFrame && j2meFrame.contentWindow) {
-      try {
-        (j2meFrame.contentWindow as any).__emulatorSpeed = multiplier;
-      } catch {}
+    if (this.activeSystem === 'nds') {
+      const ndsFrame = document.getElementById('nds-frame') as HTMLIFrameElement | null;
+      ndsFrame?.contentWindow?.postMessage(
+        { type: 'nds-set-speed', speed: multiplier },
+        window.location.origin
+      );
+    } else {
+      const j2meFrame = document.getElementById('j2me-frame') as HTMLIFrameElement | null;
+      if (j2meFrame && j2meFrame.contentWindow) {
+        try {
+          (j2meFrame.contentWindow as any).__emulatorSpeed = multiplier;
+        } catch {}
+      }
     }
 
     this.updateSpeedUI();
@@ -712,6 +1121,11 @@ class EmulatorManager {
     const j2meFrame = document.getElementById('j2me-frame') as HTMLIFrameElement | null;
     if (j2meFrame) {
       j2meFrame.src = 'about:blank';
+    }
+
+    const ndsFrame = document.getElementById('nds-frame') as HTMLIFrameElement | null;
+    if (ndsFrame) {
+      ndsFrame.src = 'about:blank';
     }
 
     if (document.fullscreenElement) {
@@ -787,17 +1201,21 @@ class EmulatorManager {
       }
     });
 
-    const handleFile = (file: File) => {
+    const handleFile = async (file: File) => {
       currentFile = file;
+      const detected = await this.detectFileSystem(file);
       const ext = file.name.split('.').pop()?.toLowerCase() || '';
       const unsupportedBox = document.getElementById('unsupported-format-box');
       const unsupportedText = document.getElementById('unsupported-format-text');
+      const badgeEl = document.getElementById('detected-badge');
+      const coreLabelEl = document.getElementById('detected-core-label');
+      const launchLabelEl = document.getElementById('launch-uploaded-label');
 
-      if (!['jar', 'jad'].includes(ext)) {
+      if (!detected) {
         if (unsupportedBox) {
           unsupportedBox.classList.remove('hidden');
           if (unsupportedText) {
-            unsupportedText.textContent = `".${ext.toUpperCase()}" format is not supported. Please select a Java J2ME .jar or .jad file.`;
+            unsupportedText.textContent = `".${ext.toUpperCase()}" format is not supported. Select a Nintendo DS (.nds, .zip, .7z) or Java (.jar, .jad) file.`;
           }
         }
         fileInfoBox?.classList.add('hidden');
@@ -805,6 +1223,19 @@ class EmulatorManager {
       }
 
       unsupportedBox?.classList.add('hidden');
+      (fileInfoBox as any).dataset.detectedSystem = detected;
+
+      if (badgeEl) {
+        badgeEl.textContent = detected === 'nds' ? 'NDS' : 'JAVA';
+        badgeEl.classList.toggle('text-[#0075ff]', detected === 'nds');
+        badgeEl.classList.toggle('text-[#00ff66]', detected === 'java');
+      }
+      if (coreLabelEl) {
+        coreLabelEl.textContent = detected === 'nds' ? 'DeSmuME 2015 NDS' : 'Java J2ME Core';
+      }
+      if (launchLabelEl) {
+        launchLabelEl.textContent = detected === 'nds' ? 'Launch Nintendo DS Game' : 'Launch Java Game in Browser';
+      }
 
       if (fileNameEl) fileNameEl.textContent = file.name;
       const sizeStr =
@@ -818,10 +1249,11 @@ class EmulatorManager {
 
     launchUploadedBtn?.addEventListener('click', () => {
       if (!currentFile) return;
+      const detected = ((fileInfoBox as any)?.dataset?.detectedSystem || 'java') as GameSystem;
       closeModal();
       this.launchGame({
-        title: currentFile.name,
-        system: 'java',
+        title: currentFile.name.replace(/\.(nds|zip|7z|jar|jad)$/i, ''),
+        system: detected,
         fileOrUrl: currentFile,
       });
     });
@@ -839,11 +1271,15 @@ class EmulatorManager {
     const restartBtn = document.getElementById('restart-game-btn');
     const nokiaFrame = document.getElementById('nokia-screen-frame');
 
+    const ndsScreenFrame = document.getElementById('nds-screen-frame');
+
     exitBtn?.addEventListener('click', async () => {
       this.activeSystem = null;
       await this.stopActiveRunner();
+      document.getElementById('nds-console-screen')?.classList.add('hidden');
+      document.getElementById('nokia-mobile-screen')?.classList.remove('hidden');
       modal?.classList.add('opacity-0', 'pointer-events-none');
-      this.showToast('Exited to Java game library');
+      this.showToast('Exited to game library');
     });
 
     // Speed Controls
@@ -868,16 +1304,20 @@ class EmulatorManager {
 
       const title = document.createElement('div');
       title.className = 'px-2 py-1 text-[11px] font-semibold text-[#888888] uppercase tracking-wider border-b border-white/10 mb-1';
-      title.textContent = 'Java (J2ME) Speed';
+      title.textContent = this.activeSystem === 'nds' ? 'Nintendo DS Speed' : 'Java (J2ME) Speed';
       speedMenu.appendChild(title);
 
       const options = [
         { label: '0.5x Slow Motion', speed: 0.5, desc: 'For games running too fast' },
         { label: '0.75x Relaxed', speed: 0.75, desc: 'Smoothed frame pacing' },
-        { label: '1.0x Normal (30 FPS)', speed: 1.0, desc: 'Authentic Nokia phone speed' },
+        {
+          label: this.activeSystem === 'nds' ? '1.0x Normal (60 FPS)' : '1.0x Normal (30 FPS)',
+          speed: 1.0,
+          desc: this.activeSystem === 'nds' ? 'Native Nintendo DS speed' : 'Authentic Nokia phone speed',
+        },
         { label: '1.25x Brisk', speed: 1.25, desc: 'Enhanced responsiveness' },
         { label: '1.5x Fast', speed: 1.5, desc: 'Fast-paced action' },
-        { label: '2.0x Turbo (60 FPS)', speed: 2.0, desc: 'Double execution speed' },
+        { label: '2.0x Turbo', speed: 2.0, desc: 'Double execution speed' },
       ];
 
       options.forEach((opt) => {
@@ -953,6 +1393,43 @@ class EmulatorManager {
           return;
         }
 
+        const ndsActionToBtn: Record<string, number> = {
+          b: 0,
+          y: 1,
+          select: 2,
+          start: 3,
+          up: 4,
+          down: 5,
+          left: 6,
+          right: 7,
+          a: 8,
+          x: 9,
+          l: 10,
+          r: 11,
+          mic: 14,
+        };
+
+        if (this.activeSystem === 'nds') {
+          const ndsKeys = getActiveKeybindings().nds;
+          if (e.code === ndsKeys.swapScreen) {
+            e.preventDefault();
+            document.getElementById('nds-swap-screen-btn')?.click();
+            return;
+          }
+          for (const [action, btnIdx] of Object.entries(ndsActionToBtn)) {
+            if ((ndsKeys as Record<string, string>)[action] === e.code) {
+              e.preventDefault();
+              const ndsFrame = document.getElementById('nds-frame') as HTMLIFrameElement | null;
+              ndsFrame?.contentWindow?.postMessage(
+                { type: 'nds-input', buttonIndex: btnIdx, pressed: true },
+                window.location.origin
+              );
+              return;
+            }
+          }
+          return;
+        }
+
         if (this.activeSystem !== 'java') return;
         if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
           e.preventDefault();
@@ -968,7 +1445,39 @@ class EmulatorManager {
     window.addEventListener('keyup', (e) => {
       const playerModal = document.getElementById('player-modal');
       if (!playerModal || playerModal.classList.contains('opacity-0')) return;
-      if (isControlsModalOpen() || this.activeSystem !== 'java') return;
+      if (isControlsModalOpen()) return;
+
+      if (this.activeSystem === 'nds') {
+        const ndsKeys = getActiveKeybindings().nds;
+        const ndsActionToBtn: Record<string, number> = {
+          b: 0,
+          y: 1,
+          select: 2,
+          start: 3,
+          up: 4,
+          down: 5,
+          left: 6,
+          right: 7,
+          a: 8,
+          x: 9,
+          l: 10,
+          r: 11,
+          mic: 14,
+        };
+        for (const [action, btnIdx] of Object.entries(ndsActionToBtn)) {
+          if ((ndsKeys as Record<string, string>)[action] === e.code) {
+            const ndsFrame = document.getElementById('nds-frame') as HTMLIFrameElement | null;
+            ndsFrame?.contentWindow?.postMessage(
+              { type: 'nds-input', buttonIndex: btnIdx, pressed: false },
+              window.location.origin
+            );
+            return;
+          }
+        }
+        return;
+      }
+
+      if (this.activeSystem !== 'java') return;
 
       const mapped = this.mapPcKeyToNokia(e.code, e.key);
       if (mapped) {
@@ -980,16 +1489,24 @@ class EmulatorManager {
       this.isCrtEnabled = !this.isCrtEnabled;
       nokiaFrame?.classList.remove('crt-phosphor');
       nokiaFrame?.classList.toggle('crt-effect', this.isCrtEnabled);
+      ndsScreenFrame?.classList.remove('crt-phosphor');
+      ndsScreenFrame?.classList.toggle('crt-effect', this.isCrtEnabled);
       this.showToast(this.isCrtEnabled ? 'CRT Scanlines: ON' : 'CRT Scanlines: OFF');
     });
 
     audioBtn?.addEventListener('click', () => {
       this.isMuted = !this.isMuted;
       audioBtn.classList.toggle('text-[#f87171]', this.isMuted);
+      const effectiveVol = this.isMuted ? 0 : this.masterVolume;
       const j2meFrame = document.getElementById('j2me-frame') as HTMLIFrameElement | null;
       j2meFrame?.contentWindow?.postMessage(
-        { type: 'set-volume', volume: this.isMuted ? 0 : this.masterVolume },
+        { type: 'set-volume', volume: effectiveVol },
         '*'
+      );
+      const ndsFrame = document.getElementById('nds-frame') as HTMLIFrameElement | null;
+      ndsFrame?.contentWindow?.postMessage(
+        { type: 'nds-set-volume', volume: effectiveVol },
+        window.location.origin
       );
       this.showToast(this.isMuted ? 'Sound Muted' : 'Sound Restored');
     });
@@ -1010,6 +1527,41 @@ class EmulatorManager {
     });
 
     saveBtn?.addEventListener('click', async () => {
+      if (this.activeSystem === 'nds') {
+        const ndsFrame = document.getElementById('nds-frame') as HTMLIFrameElement | null;
+        if (!ndsFrame?.contentWindow) return;
+        const stateBytes = await new Promise<Uint8Array | null>((resolve) => {
+          this.pendingNdsSaveResolve = resolve;
+          ndsFrame.contentWindow!.postMessage(
+            { type: 'nds-save-state', requestId: Date.now() },
+            window.location.origin
+          );
+          setTimeout(() => {
+            if (this.pendingNdsSaveResolve) {
+              this.pendingNdsSaveResolve(null);
+              this.pendingNdsSaveResolve = null;
+            }
+          }, 4000);
+        });
+        if (!stateBytes) {
+          this.showToast('Wait for NDS game to finish booting before saving');
+          return;
+        }
+        this.lastNdsStateBytes = stateBytes;
+        const payloadBase64 = uint8ToBase64(stateBytes);
+        if (this.activeLaunchOptions) {
+          await recordSaveSlot(
+            this.activeLaunchOptions.gameId || this.activeLaunchOptions.title,
+            this.activeLaunchOptions.title,
+            'nds',
+            'Nintendo DS Save State',
+            payloadBase64
+          );
+        }
+        this.showToast('Nintendo DS save state stored in IndexedDB!');
+        return;
+      }
+
       if (this.activeLaunchOptions) {
         await recordSaveSlot(
           this.activeLaunchOptions.gameId || this.activeLaunchOptions.title,
@@ -1020,11 +1572,40 @@ class EmulatorManager {
       this.showToast('Java save snapshot stored in IndexedDB!');
     });
 
-    loadBtn?.addEventListener('click', () => {
+    loadBtn?.addEventListener('click', async () => {
+      if (this.activeSystem === 'nds') {
+        const ndsFrame = document.getElementById('nds-frame') as HTMLIFrameElement | null;
+        if (!ndsFrame?.contentWindow) return;
+        let stateBytes = this.lastNdsStateBytes;
+        if (!stateBytes && this.activeLaunchOptions) {
+          const targetId = this.activeLaunchOptions.gameId || this.activeLaunchOptions.title;
+          const slots = await listSaveSlots();
+          const match = slots.find((s) => s.system === 'nds' && s.gameId === targetId && s.payloadBase64);
+          if (match?.payloadBase64) {
+            stateBytes = base64ToUint8(match.payloadBase64);
+            this.lastNdsStateBytes = stateBytes;
+          }
+        }
+        if (!stateBytes) {
+          this.showToast('No NDS save state found yet — click Save first');
+          return;
+        }
+        ndsFrame.contentWindow.postMessage(
+          { type: 'nds-load-state', stateBytes, requestId: Date.now() },
+          window.location.origin
+        );
+        return;
+      }
       this.showToast('Save slot loaded!');
     });
 
     restartBtn?.addEventListener('click', async () => {
+      if (this.activeSystem === 'nds') {
+        this.showToast('Rebooting Nintendo DS core...');
+        const ndsFrame = document.getElementById('nds-frame') as HTMLIFrameElement | null;
+        ndsFrame?.contentWindow?.postMessage({ type: 'nds-restart' }, window.location.origin);
+        return;
+      }
       this.showToast('Rebooting Java (J2ME) core...');
       if (this.activeLaunchOptions) {
         const launchOpts = { ...this.activeLaunchOptions };
@@ -1039,6 +1620,88 @@ class EmulatorManager {
       setTimeout(() => {
         this.launchGame({ title: gameTitle, system: 'java' });
       }, 250);
+    });
+
+    // NDS Quick Toolbar Controls (Screen Layout, Swap, Core Switch, Mic, Virtual Pad)
+    document.querySelectorAll('.nds-layout-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const layout = btn.getAttribute('data-nds-layout') || 'top/bottom';
+        this.applyNdsLayoutUi(layout);
+        try {
+          localStorage.setItem(STORAGE_KEYS.ndsLayout, layout);
+        } catch {}
+        const ndsFrame = document.getElementById('nds-frame') as HTMLIFrameElement | null;
+        ndsFrame?.contentWindow?.postMessage(
+          { type: 'nds-set-layout', layout },
+          window.location.origin
+        );
+      });
+    });
+
+    document.getElementById('nds-swap-screen-btn')?.addEventListener('click', () => {
+      const next =
+        this.ndsLayout === 'top/bottom'
+          ? 'bottom/top'
+          : this.ndsLayout === 'bottom/top'
+          ? 'top/bottom'
+          : this.ndsLayout === 'top only'
+          ? 'bottom only'
+          : this.ndsLayout === 'bottom only'
+          ? 'top only'
+          : this.ndsLayout === 'left/right'
+          ? 'right/left'
+          : 'top/bottom';
+      this.applyNdsLayoutUi(next);
+      const ndsFrame = document.getElementById('nds-frame') as HTMLIFrameElement | null;
+      ndsFrame?.contentWindow?.postMessage(
+        { type: 'nds-set-layout', layout: next },
+        window.location.origin
+      );
+      this.showToast(`Screens: ${next}`);
+    });
+
+    const ndsCoreSelect = document.getElementById('nds-core-select') as HTMLSelectElement | null;
+    ndsCoreSelect?.addEventListener('change', async () => {
+      const nextCore = (ndsCoreSelect.value === 'melonds' ? 'melonds' : 'desmume2015') as 'desmume2015' | 'melonds';
+      this.ndsCore = nextCore;
+      try {
+        localStorage.setItem(STORAGE_KEYS.ndsCore, nextCore);
+      } catch {}
+      if (this.activeSystem === 'nds' && this.activeLaunchOptions) {
+        this.showToast(`Switching NDS core to ${nextCore === 'melonds' ? 'melonDS' : 'DeSmuME 2015'}...`);
+        await this.launchGame({ ...this.activeLaunchOptions, core: nextCore });
+      }
+    });
+
+    const bindNdsButtonHold = (el: Element | null, buttonIndex: number) => {
+      if (!el) return;
+      const sendInput = (pressed: boolean, e: Event) => {
+        e.preventDefault();
+        const ndsFrame = document.getElementById('nds-frame') as HTMLIFrameElement | null;
+        ndsFrame?.contentWindow?.postMessage(
+          { type: 'nds-input', buttonIndex, pressed },
+          window.location.origin
+        );
+      };
+      el.addEventListener('mousedown', (e) => sendInput(true, e));
+      el.addEventListener('mouseup', (e) => sendInput(false, e));
+      el.addEventListener('mouseleave', (e) => sendInput(false, e));
+      el.addEventListener('touchstart', (e) => sendInput(true, e), { passive: false });
+      el.addEventListener('touchend', (e) => sendInput(false, e), { passive: false });
+    };
+
+    bindNdsButtonHold(document.getElementById('nds-mic-btn'), 14);
+    document.querySelectorAll('.nds-vbtn').forEach((btn) => {
+      const idx = Number(btn.getAttribute('data-nds-btn'));
+      if (!Number.isNaN(idx)) {
+        bindNdsButtonHold(btn, idx);
+      }
+    });
+
+    document.getElementById('nds-toggle-pad-btn')?.addEventListener('click', () => {
+      const pad = document.getElementById('nds-virtual-pad');
+      if (!pad) return;
+      pad.classList.toggle('hidden');
     });
 
     // Nokia Keypad Interactive Buttons: down/up events & tactile click tone
@@ -1083,6 +1746,7 @@ class EmulatorManager {
 
   // Comprehensive Library Display, Filter & Sort Engine
   public updateLibraryDisplay() {
+    const systemBtns = document.querySelectorAll('.lib-system-btn');
     const filterBtns = document.querySelectorAll('.lib-filter-btn');
     const tagPills = document.querySelectorAll('.lib-tag-pill');
     const genreSelect = document.getElementById('genre-filter-select') as HTMLSelectElement | null;
@@ -1119,6 +1783,18 @@ class EmulatorManager {
         clearSearchBtn.classList.add('hidden');
       }
     }
+
+    // Sync Console System Tabs Active State
+    systemBtns.forEach((b) => {
+      const btnSys = b.getAttribute('data-system-tab');
+      if (btnSys === this.libState.system) {
+        b.classList.add('bg-[#0075ff]', 'text-[#ffffff]');
+        b.classList.remove('text-[#999999]');
+      } else {
+        b.classList.remove('bg-[#0075ff]', 'text-[#ffffff]');
+        b.classList.add('text-[#999999]');
+      }
+    });
 
     // Sync Quick Genre Category Tabs Active State
     filterBtns.forEach((b) => {
@@ -1164,20 +1840,24 @@ class EmulatorManager {
 
     libraryCards.forEach((cardEl) => {
       const cId = cardEl.getAttribute('data-game-id') || '';
+      const cSystem = cardEl.getAttribute('data-system') || 'java';
       const cGenreCat = cardEl.getAttribute('data-genre-category') || '';
       const cEra = cardEl.getAttribute('data-era') || '';
       const cTags = (cardEl.getAttribute('data-tags') || '').toLowerCase();
       const cTitle = (cardEl.getAttribute('data-title') || '').toLowerCase();
       const cGenre = (cardEl.getAttribute('data-genre') || '').toLowerCase();
       const cYear = (cardEl.getAttribute('data-year') || '').toLowerCase();
+      const cRequiresRom = cardEl.getAttribute('data-requires-rom') === 'true';
 
+      const matchSystem = this.libState.system === 'all' || cSystem === this.libState.system;
       const matchGenre = this.libState.genreCategory === 'all' || cGenreCat === this.libState.genreCategory;
       const matchEra = this.libState.era === 'all' || cEra === this.libState.era;
       const matchTag = this.libState.tag === 'all' || cTags.includes(this.libState.tag.toLowerCase());
       const matchFav = !favoriteSet || favoriteSet.has(cId);
+      const matchInstant = !this.libState.instantOnly || !cRequiresRom;
       const matchSearch = !q || cTitle.includes(q) || cGenre.includes(q) || cTags.includes(q) || cYear.includes(q);
 
-      if (matchGenre && matchEra && matchTag && matchFav && matchSearch) {
+      if (matchSystem && matchGenre && matchEra && matchTag && matchFav && matchInstant && matchSearch) {
         matchingCards.push(cardEl);
       } else {
         nonMatchingCards.push(cardEl);
@@ -1275,12 +1955,22 @@ class EmulatorManager {
     }
 
     const hasFilter =
+      this.libState.system !== 'all' ||
       this.libState.genreCategory !== 'all' ||
       this.libState.era !== 'all' ||
       this.libState.tag !== 'all' ||
       this.libState.favoritesOnly ||
+      this.libState.instantOnly ||
       this.libState.search.trim() !== '' ||
       this.libState.sort !== 'featured';
+
+    const instantOnlyBtn = document.getElementById('instant-only-btn');
+    if (instantOnlyBtn) {
+      instantOnlyBtn.setAttribute('aria-pressed', this.libState.instantOnly ? 'true' : 'false');
+      instantOnlyBtn.classList.toggle('bg-[#22c55e]/20', this.libState.instantOnly);
+      instantOnlyBtn.classList.toggle('text-[#22c55e]', this.libState.instantOnly);
+      instantOnlyBtn.classList.toggle('border-[#22c55e]/40', this.libState.instantOnly);
+    }
 
     const favOnlyBtn = document.getElementById('favorites-only-btn');
     if (favOnlyBtn) {
@@ -1314,9 +2004,26 @@ class EmulatorManager {
           chipsContainer.appendChild(chip);
         };
 
+        if (this.libState.system !== 'all') {
+          const sysLabel = this.libState.system === 'nds' ? 'Nintendo DS' : 'Java (J2ME)';
+          createChip(`Console: ${sysLabel}`, () => {
+            this.libState.system = 'all';
+            this.libState.page = 1;
+            this.updateLibraryDisplay();
+          });
+        }
+
         if (this.libState.favoritesOnly) {
           createChip('Favorites Only', () => {
             this.libState.favoritesOnly = false;
+            this.libState.page = 1;
+            this.updateLibraryDisplay();
+          });
+        }
+
+        if (this.libState.instantOnly) {
+          createChip('Instant Play Only', () => {
+            this.libState.instantOnly = false;
             this.libState.page = 1;
             this.updateLibraryDisplay();
           });
@@ -1374,10 +2081,12 @@ class EmulatorManager {
 
     if (window.location.pathname.includes('/library')) {
       const params = new URLSearchParams();
+      if (this.libState.system !== 'all') params.set('system', this.libState.system);
       if (this.libState.genreCategory !== 'all') params.set('genre', this.libState.genreCategory);
       if (this.libState.era !== 'all') params.set('era', this.libState.era);
       if (this.libState.tag !== 'all') params.set('tag', this.libState.tag);
       if (this.libState.favoritesOnly) params.set('favorites', '1');
+      if (this.libState.instantOnly) params.set('instant', '1');
       if (this.libState.search.trim() !== '') params.set('q', this.libState.search.trim());
       if (this.libState.sort !== 'featured') params.set('sort', this.libState.sort);
       if (this.libState.page > 1) params.set('page', String(this.libState.page));
@@ -1455,6 +2164,7 @@ class EmulatorManager {
   }
 
   private setupFilterTabs() {
+    const systemBtns = document.querySelectorAll('.lib-system-btn');
     const filterBtns = document.querySelectorAll('.lib-filter-btn');
     const tagPills = document.querySelectorAll('.lib-tag-pill');
     const genreSelect = document.getElementById('genre-filter-select') as HTMLSelectElement | null;
@@ -1465,6 +2175,23 @@ class EmulatorManager {
     const resetFiltersBtn = document.getElementById('reset-all-filters-btn');
     const emptyResetBtn = document.getElementById('empty-state-reset-btn');
     const cards = document.querySelectorAll('.game-card');
+
+    systemBtns.forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        const target = e.currentTarget as HTMLElement;
+        const sysTab = (target.getAttribute('data-system-tab') || 'all') as 'all' | GameSystem;
+        const isLibraryPage = window.location.pathname.includes('/library');
+
+        if (isLibraryPage) {
+          e.preventDefault();
+          this.libState.system = sysTab;
+          this.libState.page = 1;
+          this.updateLibraryDisplay();
+        } else {
+          window.location.href = sysTab === 'all' ? '/library' : `/library?system=${encodeURIComponent(sysTab)}`;
+        }
+      });
+    });
 
     filterBtns.forEach((btn) => {
       btn.addEventListener('click', (e) => {
@@ -1531,6 +2258,12 @@ class EmulatorManager {
       searchInput?.focus();
     });
 
+    document.getElementById('instant-only-btn')?.addEventListener('click', () => {
+      this.libState.instantOnly = !this.libState.instantOnly;
+      this.libState.page = 1;
+      this.updateLibraryDisplay();
+    });
+
     document.getElementById('favorites-only-btn')?.addEventListener('click', () => {
       this.libState.favoritesOnly = !this.libState.favoritesOnly;
       this.libState.page = 1;
@@ -1538,10 +2271,12 @@ class EmulatorManager {
     });
 
     const resetAll = () => {
+      this.libState.system = 'all';
       this.libState.genreCategory = 'all';
       this.libState.era = 'all';
       this.libState.tag = 'all';
       this.libState.favoritesOnly = false;
+      this.libState.instantOnly = false;
       this.libState.search = '';
       this.libState.sort = 'featured';
       this.libState.page = 1;
@@ -1554,10 +2289,13 @@ class EmulatorManager {
 
     // Initial Params from URL
     const urlParams = new URLSearchParams(window.location.search);
+    const sysParam = urlParams.get('system');
+    if (sysParam === 'nds' || sysParam === 'java' || sysParam === 'all') this.libState.system = sysParam;
     if (urlParams.get('genre')) this.libState.genreCategory = urlParams.get('genre')!;
     if (urlParams.get('era')) this.libState.era = urlParams.get('era')!;
     if (urlParams.get('tag')) this.libState.tag = urlParams.get('tag')!;
     if (urlParams.get('favorites') === '1') this.libState.favoritesOnly = true;
+    if (urlParams.get('instant') === '1') this.libState.instantOnly = true;
     if (urlParams.get('q')) {
       this.libState.search = urlParams.get('q')!;
       if (searchInput) searchInput.value = this.libState.search;
@@ -1592,10 +2330,13 @@ class EmulatorManager {
     window.addEventListener('popstate', () => {
       if (window.location.pathname.includes('/library')) {
         const params = new URLSearchParams(window.location.search);
+        const sysParam = params.get('system');
+        this.libState.system = sysParam === 'nds' || sysParam === 'java' ? sysParam : 'all';
         this.libState.genreCategory = params.get('genre') || 'all';
         this.libState.era = params.get('era') || 'all';
         this.libState.tag = params.get('tag') || 'all';
         this.libState.favoritesOnly = params.get('favorites') === '1';
+        this.libState.instantOnly = params.get('instant') === '1';
         this.libState.search = params.get('q') || '';
         this.libState.sort = params.get('sort') || 'featured';
         this.libState.page = parseInt(params.get('page') || '1', 10) || 1;
@@ -1605,6 +2346,25 @@ class EmulatorManager {
 
     this.updateLibraryDisplay();
 
+    // Update status badges for locally cached NDS ROMs in IndexedDB
+    listCachedNdsRomIds()
+      .then((cachedIds) => {
+        if (!cachedIds.length) return;
+        const cachedSet = new Set(cachedIds);
+        document.querySelectorAll('.game-card[data-system="nds"]').forEach((card) => {
+          const id = card.getAttribute('data-game-id');
+          if (id && cachedSet.has(id)) {
+            const statusText = card.querySelector('.card-status-text');
+            if (statusText) {
+              statusText.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-[#22c55e]"></span>Cached .NDS Ready';
+              statusText.classList.remove('text-[#999999]', 'text-[#737373]');
+              statusText.classList.add('text-[#22c55e]');
+            }
+          }
+        });
+      })
+      .catch(() => {});
+
     // Launch Game Click Listeners on cards
     document.querySelectorAll('.launch-game-btn').forEach((btn) => {
       btn.addEventListener('click', (e) => {
@@ -1612,10 +2372,13 @@ class EmulatorManager {
         const target = e.currentTarget as HTMLElement;
         const gameId = target.getAttribute('data-game-id') || undefined;
         const matched = gameId ? gamesCatalog.find((g) => g.id === gameId) : undefined;
-        const title = target.getAttribute('data-game-title') || matched?.title || 'Java Game';
+        const system = ((target.getAttribute('data-system') || matched?.system || 'java') === 'nds'
+          ? 'nds'
+          : 'java') as GameSystem;
+        const title = target.getAttribute('data-game-title') || matched?.title || (system === 'nds' ? 'Nintendo DS Game' : 'Java Game');
         const romUrl = target.getAttribute('data-rom-url') || matched?.romUrl || undefined;
         const executable = target.getAttribute('data-executable') || matched?.executable || undefined;
-        this.launchGame({ title, system: 'java', gameId, romUrl, executable });
+        this.launchGame({ title, system, gameId, romUrl, executable });
       });
     });
 
@@ -1692,12 +2455,13 @@ class EmulatorManager {
     }
   }
 
-  // Hero Card Switcher & Actions (Java J2ME Featured Classics)
+  // Hero Card Switcher & Actions (Nintendo DS & Java J2ME Featured Classics)
   private setupHeroSwitchers() {
     const titleL1 = document.getElementById('hero-title-l1');
     const titleL2 = document.getElementById('hero-title-l2');
     const heroDesc = document.getElementById('hero-desc');
     const heroBadge = document.getElementById('hero-badge-text');
+    const heroRuntime = document.getElementById('hero-runtime-label');
     const heroImg = document.getElementById('hero-bg-img') as HTMLImageElement | null;
     const heroBtn = document.getElementById('hero-play-btn') as HTMLElement | null;
     const heroDetailsLink = document.getElementById('hero-details-link') as HTMLAnchorElement | null;
@@ -1708,46 +2472,65 @@ class EmulatorManager {
         l1: string;
         l2: string;
         badge: string;
+        runtime: string;
         desc: string;
         img: string;
         gameId: string;
         title: string;
+        system: GameSystem;
       }
     > = {
+      dscraft: {
+        l1: 'Nintendo DS',
+        l2: 'DScraft 3D Sandbox',
+        badge: 'DeSmuME 2015 • NDS Core',
+        runtime: 'Dual-Screen WebAssembly • Instant Play',
+        desc: 'Play Nintendo DS (.nds) games right in your browser—start instantly with DScraft 3D voxel building, touch stylus controls, and save states.',
+        img: '/images/covers/nds/ds-craft-nds.svg',
+        gameId: 'ds-craft-nds',
+        title: 'DScraft (Minecraft DS)',
+        system: 'nds',
+      },
+      aperture: {
+        l1: 'Portal DS',
+        l2: 'Aperture Science 3D',
+        badge: 'DeSmuME 2015 • NDS Core',
+        runtime: 'Dual-Screen WebAssembly • Instant Play',
+        desc: 'Solve 3D portal test chambers with Companion Cubes and custom levels running inside our dual-screen Nintendo DS browser core.',
+        img: '/images/covers/nds/aperture-science-ds.svg',
+        gameId: 'aperture-science-ds',
+        title: 'Aperture Science DS (Portal)',
+        system: 'nds',
+      },
       bounce: {
         l1: 'Bounce Tales',
         l2: 'Nokia J2ME Adventure',
         badge: 'Java J2ME Core',
+        runtime: 'Nokia MIDP 2.0 Runtime',
         desc: 'Roll, jump, and transform through 15 vibrant Nokia levels as Bounce battles the Hypnotoid in classic 240×320 mobile glory.',
         img: '/images/covers/java/bounce-tales.jpg',
         gameId: 'bounce-tales',
-        title: 'Bounce Tales',
+        title: 'Bounce Tales (Nokia)',
+        system: 'java',
       },
       assassin: {
         l1: "Assassin's Creed",
         l2: 'Brotherhood Mobile',
         badge: 'Gameloft J2ME',
+        runtime: 'Nokia MIDP 2.0 Runtime',
         desc: 'Leap across Renaissance rooftops in Rome, master stealth takedowns, and lead the Brotherhood in this iconic Gameloft Java action epic.',
         img: '/images/covers/java/assassins-creed-brotherhood-j2me.jpg',
         gameId: 'assassins-creed-brotherhood-j2me',
         title: "Assassin's Creed Brotherhood (J2ME)",
-      },
-      cricket: {
-        l1: "Sachin's Cricket",
-        l2: 'Gully & Stadium Edition',
-        badge: 'Nokia Sports J2ME',
-        desc: 'Step up to the crease with crisp timing, massive sixes, and authentic keypad batting controls right inside your browser.',
-        img: '/images/covers/java/sachins-gully-cricket.jpg',
-        gameId: 'sachins-gully-cricket',
-        title: "Sachin's Gully Cricket",
+        system: 'java',
       },
     };
 
     document.querySelectorAll('.hero-switch-btn').forEach((btn) => {
       btn.addEventListener('click', (e) => {
         const target = e.currentTarget as HTMLElement;
-        const key = target.getAttribute('data-game') || 'bounce';
-        const preset = presets[key] || presets.bounce;
+        const key = target.getAttribute('data-game') || 'dscraft';
+        const preset = presets[key] || presets.dscraft;
 
         document.querySelectorAll('.hero-switch-btn').forEach((b) => {
           b.classList.remove('bg-[#292929]', 'text-[#ffffff]', 'border-white/10');
@@ -1760,21 +2543,23 @@ class EmulatorManager {
         if (titleL2) titleL2.textContent = preset.l2;
         if (heroDesc) heroDesc.textContent = preset.desc;
         if (heroBadge) heroBadge.textContent = preset.badge;
+        if (heroRuntime) heroRuntime.textContent = preset.runtime;
         if (heroImg) heroImg.src = preset.img;
         if (heroDetailsLink) heroDetailsLink.href = `/game/${preset.gameId}`;
         if (heroBtn) {
           heroBtn.setAttribute('data-game-id', preset.gameId);
           heroBtn.setAttribute('data-game-title', preset.title);
-          heroBtn.setAttribute('data-system', 'java');
+          heroBtn.setAttribute('data-system', preset.system);
         }
       });
     });
 
     heroBtn?.addEventListener('click', (e) => {
       const target = e.currentTarget as HTMLElement;
-      const gameId = target.getAttribute('data-game-id') || 'bounce-tales';
-      const title = target.getAttribute('data-game-title') || 'Bounce Tales';
-      this.launchGame({ title, system: 'java', gameId });
+      const gameId = target.getAttribute('data-game-id') || 'ds-craft-nds';
+      const title = target.getAttribute('data-game-title') || 'DScraft (Minecraft DS)';
+      const system = ((target.getAttribute('data-system') || 'nds') === 'nds' ? 'nds' : 'java') as GameSystem;
+      this.launchGame({ title, system, gameId });
     });
 
     document.getElementById('hero-settings-btn')?.addEventListener('click', () => {
@@ -1847,16 +2632,57 @@ class EmulatorManager {
       if (volumeVal) volumeVal.textContent = `${val}%`;
       this.masterVolume = parseInt(val, 10) / 100;
       localStorage.setItem(STORAGE_KEYS.audioVolume, val);
+      const effectiveVol = this.isMuted ? 0 : this.masterVolume;
       const j2meFrame = document.getElementById('j2me-frame') as HTMLIFrameElement | null;
       j2meFrame?.contentWindow?.postMessage(
-        { type: 'set-volume', volume: this.isMuted ? 0 : this.masterVolume },
+        { type: 'set-volume', volume: effectiveVol },
         '*'
       );
+      const ndsFrame = document.getElementById('nds-frame') as HTMLIFrameElement | null;
+      ndsFrame?.contentWindow?.postMessage(
+        { type: 'nds-set-volume', volume: effectiveVol },
+        window.location.origin
+      );
+    });
+
+    // Default NDS Core & Screen Layout Preferences
+    const ndsDefaultCoreSelect = document.getElementById('nds-default-core-select') as HTMLSelectElement | null;
+    const ndsDefaultLayoutSelect = document.getElementById('nds-default-layout-select') as HTMLSelectElement | null;
+    try {
+      const savedCore = localStorage.getItem(STORAGE_KEYS.ndsCore);
+      if (ndsDefaultCoreSelect && (savedCore === 'melonds' || savedCore === 'desmume2015')) {
+        ndsDefaultCoreSelect.value = savedCore;
+        this.ndsCore = savedCore;
+      }
+      const savedLayout = localStorage.getItem(STORAGE_KEYS.ndsLayout);
+      if (ndsDefaultLayoutSelect && savedLayout) {
+        ndsDefaultLayoutSelect.value = savedLayout;
+        this.ndsLayout = savedLayout;
+      }
+    } catch {}
+
+    ndsDefaultCoreSelect?.addEventListener('change', () => {
+      const val = ndsDefaultCoreSelect.value === 'melonds' ? 'melonds' : 'desmume2015';
+      this.ndsCore = val;
+      try {
+        localStorage.setItem(STORAGE_KEYS.ndsCore, val);
+      } catch {}
+      this.showToast(`Default NDS core: ${val === 'melonds' ? 'melonDS' : 'DeSmuME 2015'}`);
+    });
+
+    ndsDefaultLayoutSelect?.addEventListener('change', () => {
+      const val = ndsDefaultLayoutSelect.value || 'top/bottom';
+      this.ndsLayout = val;
+      try {
+        localStorage.setItem(STORAGE_KEYS.ndsLayout, val);
+      } catch {}
+      this.showToast(`Default NDS layout: ${val}`);
     });
 
     // CRT Choice Buttons (Scanlines, Clean HD, Green Phosphor)
     const applyCrtMode = (filter: string, notify: boolean) => {
       const nokia = document.getElementById('nokia-screen-frame');
+      const ndsFrameWrap = document.getElementById('nds-screen-frame');
       document.querySelectorAll('.crt-choice-btn').forEach((b) => {
         const isActive = b.getAttribute('data-filter') === filter;
         b.classList.toggle('border-[#0075ff]', isActive);
@@ -1866,14 +2692,17 @@ class EmulatorManager {
       });
 
       nokia?.classList.remove('crt-effect', 'crt-phosphor');
+      ndsFrameWrap?.classList.remove('crt-effect', 'crt-phosphor');
       localStorage.setItem(STORAGE_KEYS.crtMode, filter);
 
       if (filter === 'scanlines') {
         nokia?.classList.add('crt-effect');
+        ndsFrameWrap?.classList.add('crt-effect');
         this.isCrtEnabled = true;
         if (notify) this.showToast('CRT Scanlines applied');
       } else if (filter === 'green') {
         nokia?.classList.add('crt-phosphor');
+        ndsFrameWrap?.classList.add('crt-phosphor');
         this.isCrtEnabled = true;
         if (notify) this.showToast('Green Phosphor CRT shader applied');
       } else {

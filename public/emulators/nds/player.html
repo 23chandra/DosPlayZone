@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>DOSPLAYZONE — Nintendo DS Core</title>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: #000000;
+      color: #ffffff;
+      font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
+      overflow: hidden;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+    #game {
+      width: 100%;
+      height: 100%;
+      background: #000000;
+    }
+    .ejs_parent {
+      background: #000000 !important;
+    }
+    .ejs_loading_text {
+      color: #e5e7eb !important;
+      font-family: 'Inter', ui-sans-serif, system-ui, sans-serif !important;
+      font-size: 13px !important;
+      font-weight: 500 !important;
+      letter-spacing: -0.01em !important;
+    }
+    .ejs_start_button {
+      background: #0075ff !important;
+      border-radius: 8px !important;
+      font-weight: 600 !important;
+      box-shadow: 0 8px 24px rgba(0, 117, 255, 0.35) !important;
+    }
+  </style>
+</head>
+<body>
+  <div id="game"></div>
+
+  <script>
+    (function () {
+      const origin = window.location.origin;
+      let booted = false;
+      let activeCore = 'desmume2015';
+      let currentLayout = 'top/bottom';
+      let coreOptionLayoutKey = 'desmume_screens_layout';
+      let coreOptionLayoutValues = [];
+      let pendingStateRestore = null;
+
+      function notifyParent(type, extra) {
+        try {
+          if (window.parent && window.parent !== window) {
+            window.parent.postMessage(Object.assign({ type }, extra || {}), origin);
+          }
+        } catch {
+          // ignore postMessage errors
+        }
+      }
+
+      function computeGameId(str) {
+        let hash = 2166136261;
+        const input = String(str || 'nds-game');
+        for (let i = 0; i < input.length; i++) {
+          hash ^= input.charCodeAt(i);
+          hash = Math.imul(hash, 16777619);
+        }
+        return (hash >>> 0) % 9000000 + 100000;
+      }
+
+      // Map keyboard event.code -> EmulatorJS key name (matches emulator.js keyMap)
+      function codeToEjsKey(code) {
+        if (!code) return '';
+        const map = {
+          ArrowUp: 'up arrow',
+          ArrowDown: 'down arrow',
+          ArrowLeft: 'left arrow',
+          ArrowRight: 'right arrow',
+          Enter: 'enter',
+          Space: 'space',
+          ShiftLeft: 'shift',
+          ShiftRight: 'shift',
+          ControlLeft: 'ctrl',
+          ControlRight: 'ctrl',
+          AltLeft: 'alt',
+          AltRight: 'alt',
+          Backspace: 'backspace',
+          Tab: 'tab',
+          Escape: 'escape',
+          Comma: 'comma',
+          Period: 'period',
+          Slash: 'forward slash',
+          Semicolon: 'semi-colon',
+          Quote: 'single quote',
+          BracketLeft: 'open bracket',
+          BracketRight: 'close braket',
+          Backslash: 'back slash',
+          Minus: 'dash',
+          Equal: 'equal sign',
+          Backquote: 'grave accent',
+        };
+        if (map[code]) return map[code];
+        if (code.startsWith('Key')) return code.slice(3).toLowerCase();
+        if (code.startsWith('Digit')) return code.slice(5);
+        if (code.startsWith('Numpad') && code.length === 7) return 'numpad ' + code.slice(6);
+        return '';
+      }
+
+      function buildDefaultControls(bindings) {
+        if (!bindings) return undefined;
+        // EmulatorJS NDS button indices:
+        // 0: B, 1: Y, 2: SELECT, 3: START, 4: UP, 5: DOWN, 6: LEFT, 7: RIGHT,
+        // 8: A, 9: X, 10: L, 11: R, 14: Microphone
+        return {
+          0: {
+            0: { value: codeToEjsKey(bindings.b) || 'z', value2: 'BUTTON_2' },
+            1: { value: codeToEjsKey(bindings.y) || 'a', value2: 'BUTTON_4' },
+            2: { value: codeToEjsKey(bindings.select) || 'shift', value2: 'SELECT' },
+            3: { value: codeToEjsKey(bindings.start) || 'enter', value2: 'START' },
+            4: { value: codeToEjsKey(bindings.up) || 'up arrow', value2: 'DPAD_UP' },
+            5: { value: codeToEjsKey(bindings.down) || 'down arrow', value2: 'DPAD_DOWN' },
+            6: { value: codeToEjsKey(bindings.left) || 'left arrow', value2: 'DPAD_LEFT' },
+            7: { value: codeToEjsKey(bindings.right) || 'right arrow', value2: 'DPAD_RIGHT' },
+            8: { value: codeToEjsKey(bindings.a) || 'x', value2: 'BUTTON_1' },
+            9: { value: codeToEjsKey(bindings.x) || 's', value2: 'BUTTON_3' },
+            10: { value: codeToEjsKey(bindings.l) || 'q', value2: 'LEFT_TOP_SHOULDER' },
+            11: { value: codeToEjsKey(bindings.r) || 'w', value2: 'RIGHT_TOP_SHOULDER' },
+            14: { value: codeToEjsKey(bindings.mic) || 'm', value2: 'LEFT_STICK' },
+          },
+          1: {},
+          2: {},
+          3: {},
+        };
+      }
+
+      function discoverLayoutCoreOption() {
+        const emu = window.EJS_emulator;
+        if (!emu || !emu.gameManager || typeof emu.gameManager.getCoreOptions !== 'function') return;
+        try {
+          const raw = emu.gameManager.getCoreOptions();
+          if (!raw) return;
+          const lines = raw.split('\n');
+          for (const line of lines) {
+            // RetroArch core options format: key|Description; val1|val2|...
+            const match = line.match(/^([^|]+)\|[^;]+;\s*(.+)$/);
+            if (!match) continue;
+            const key = match[1].trim();
+            if (key.includes('screen_layout') || key.includes('screens_layout')) {
+              coreOptionLayoutKey = key;
+              coreOptionLayoutValues = match[2].split('|').map((v) => v.trim()).filter(Boolean);
+              break;
+            }
+          }
+        } catch {
+          // fallback to known defaults
+        }
+      }
+
+      function resolveLayoutValue(desiredLayout) {
+        const normalized = String(desiredLayout || 'top/bottom').toLowerCase().trim();
+        if (coreOptionLayoutValues.length > 0) {
+          const exact = coreOptionLayoutValues.find((v) => v.toLowerCase() === normalized);
+          if (exact) return exact;
+          const aliases = {
+            'top/bottom': ['top/bottom', 'vertical'],
+            'bottom/top': ['bottom/top'],
+            'left/right': ['left/right', 'horizontal'],
+            'top only': ['top only', 'top screen only', 'top'],
+            'bottom only': ['bottom only', 'bottom screen only', 'bottom'],
+          };
+          const candList = aliases[normalized] || [normalized];
+          for (const cand of candList) {
+            const found = coreOptionLayoutValues.find((v) => v.toLowerCase().includes(cand));
+            if (found) return found;
+          }
+        }
+        if (activeCore === 'melonds') {
+          const titleMap = {
+            'top/bottom': 'Top/Bottom',
+            'bottom/top': 'Bottom/Top',
+            'left/right': 'Left/Right',
+            'top only': 'Top Only',
+            'bottom only': 'Bottom Only',
+          };
+          return titleMap[normalized] || 'Top/Bottom';
+        }
+        return normalized;
+      }
+
+      function applyScreenLayout(desiredLayout) {
+        currentLayout = desiredLayout || 'top/bottom';
+        const emu = window.EJS_emulator;
+        if (!emu || !emu.gameManager) return;
+        discoverLayoutCoreOption();
+        const resolved = resolveLayoutValue(currentLayout);
+        try {
+          emu.gameManager.setVariable(coreOptionLayoutKey, resolved);
+        } catch {
+          // ignore if core isn't started yet
+        }
+      }
+
+      function applySpeed(multiplier) {
+        const emu = window.EJS_emulator;
+        if (!emu || !emu.gameManager) return;
+        const speed = Number(multiplier) || 1.0;
+        try {
+          if (speed > 1.01) {
+            emu.gameManager.toggleSlowMotion(0);
+            emu.gameManager.setFastForwardRatio(speed);
+            emu.gameManager.toggleFastForward(1);
+            emu.isFastForward = true;
+            emu.isSlowMotion = false;
+          } else if (speed < 0.99) {
+            emu.gameManager.toggleFastForward(0);
+            emu.gameManager.setSlowMotionRatio(Math.max(1.25, Number((1 / speed).toFixed(2))));
+            emu.gameManager.toggleSlowMotion(1);
+            emu.isSlowMotion = true;
+            emu.isFastForward = false;
+          } else {
+            emu.gameManager.toggleFastForward(0);
+            emu.gameManager.toggleSlowMotion(0);
+            emu.isFastForward = false;
+            emu.isSlowMotion = false;
+          }
+        } catch {
+          // ignore speed toggle errors
+        }
+      }
+
+      async function bootEmulator(payload) {
+        if (booted) return;
+        booted = true;
+
+        activeCore = payload.core === 'melonds' ? 'melonds' : 'desmume2015';
+        currentLayout = payload.layout || 'top/bottom';
+        pendingStateRestore = payload.stateBytes || null;
+
+        const dataPath = '/emulators/emulatorjs/data/';
+        let hasLocalCore = false;
+        try {
+          const check = await fetch(`${dataPath}cores/reports/${activeCore}.json`, { method: 'HEAD' });
+          hasLocalCore = check.ok;
+        } catch {
+          hasLocalCore = false;
+        }
+
+        window.EJS_player = '#game';
+        window.EJS_core = activeCore;
+        window.EJS_pathtodata = dataPath;
+        window.EJS_gameName = payload.title || 'Nintendo DS Game';
+        window.EJS_gameID = computeGameId(payload.gameId || payload.title);
+        window.EJS_gameUrl = payload.romData || payload.romUrl;
+        window.EJS_color = '#0075ff';
+        window.EJS_backgroundColor = '#000000';
+        window.EJS_startOnLoaded = true;
+        window.EJS_threads = false;
+        window.EJS_volume = typeof payload.volume === 'number' ? payload.volume : 1.0;
+        window.EJS_hideSettings = false;
+        window.EJS_disableLocalStorage = false;
+        window.EJS_VirtualGamepadSettings = [];
+
+        if (payload.keybindings) {
+          const controls = buildDefaultControls(payload.keybindings);
+          if (controls) window.EJS_defaultControls = controls;
+        }
+
+        const defaultLayoutVal = resolveLayoutValue(currentLayout);
+        window.EJS_defaultOptions = activeCore === 'melonds'
+          ? {
+              melonds_screen_layout: defaultLayoutVal,
+              melonds_touch_mode: 'Touch',
+              melonds_boot_directly: 'enabled',
+            }
+          : {
+              desmume_screens_layout: defaultLayoutVal,
+              desmume_pointer_type: 'touch',
+              desmume_pointer_mouse: 'enabled',
+              desmume_screens_gap: '0',
+              desmume_frameskip: '0',
+              desmume_boot_into_bios: 'disabled',
+            };
+
+        if (!hasLocalCore) {
+          const cdnCoreBase = 'https://cdn.emulatorjs.org/stable/data/cores/';
+          window.EJS_paths = {
+            [`${activeCore}.json`]: `${cdnCoreBase}reports/${activeCore}.json`,
+            [`${activeCore}-wasm.data`]: `${cdnCoreBase}${activeCore}-wasm.data`,
+            [`${activeCore}-legacy-wasm.data`]: `${cdnCoreBase}${activeCore}-legacy-wasm.data`,
+            [`${activeCore}-thread-wasm.data`]: `${cdnCoreBase}${activeCore}-thread-wasm.data`,
+          };
+        }
+
+        window.EJS_ready = function () {
+          notifyParent('nds-ready', { core: activeCore });
+        };
+
+        window.EJS_onGameStart = function () {
+          const emu = window.EJS_emulator;
+          try {
+            if (emu) {
+              if (typeof payload.volume === 'number') {
+                emu.setVolume(payload.volume);
+              }
+              if (emu.virtualGamepad && payload.showBuiltInGamepad !== true) {
+                emu.toggleVirtualGamepad(false);
+              }
+              discoverLayoutCoreOption();
+              applyScreenLayout(currentLayout);
+              if (pendingStateRestore && emu.gameManager) {
+                const bytes = pendingStateRestore instanceof Uint8Array
+                  ? pendingStateRestore
+                  : new Uint8Array(pendingStateRestore);
+                setTimeout(() => {
+                  try {
+                    emu.gameManager.loadState(bytes);
+                  } catch {}
+                }, 400);
+                pendingStateRestore = null;
+              }
+            }
+          } catch {
+            // ignore post-start option setup issues
+          }
+          notifyParent('nds-started', {
+            core: activeCore,
+            layout: currentLayout,
+          });
+        };
+
+        const loaderScript = document.createElement('script');
+        loaderScript.src = `${dataPath}loader.js`;
+        loaderScript.onerror = function () {
+          notifyParent('nds-error', { message: 'Failed to load EmulatorJS loader.js' });
+        };
+        document.body.appendChild(loaderScript);
+      }
+
+      window.addEventListener('message', (event) => {
+        if (event.origin !== origin) return;
+        const msg = event.data;
+        if (!msg || typeof msg !== 'object') return;
+
+        const emu = window.EJS_emulator;
+        switch (msg.type) {
+          case 'nds-boot':
+            bootEmulator(msg.payload || {});
+            break;
+          case 'nds-set-layout':
+            applyScreenLayout(msg.layout);
+            break;
+          case 'nds-set-volume':
+            if (emu && typeof emu.setVolume === 'function') {
+              emu.setVolume(Number(msg.volume));
+            }
+            break;
+          case 'nds-set-speed':
+            applySpeed(msg.speed);
+            break;
+          case 'nds-input':
+            if (emu && emu.gameManager && typeof emu.gameManager.simulateInput === 'function') {
+              emu.gameManager.simulateInput(0, Number(msg.buttonIndex), msg.pressed ? 1 : 0);
+            }
+            break;
+          case 'nds-save-state':
+            if (emu && emu.gameManager && typeof emu.gameManager.getState === 'function') {
+              try {
+                const stateBytes = emu.gameManager.getState();
+                notifyParent('nds-state-saved', {
+                  requestId: msg.requestId,
+                  stateBytes,
+                });
+              } catch (err) {
+                notifyParent('nds-state-error', {
+                  requestId: msg.requestId,
+                  message: String(err && err.message ? err.message : err),
+                });
+              }
+            }
+            break;
+          case 'nds-load-state':
+            if (emu && emu.gameManager && typeof emu.gameManager.loadState === 'function' && msg.stateBytes) {
+              try {
+                const bytes = msg.stateBytes instanceof Uint8Array
+                  ? msg.stateBytes
+                  : new Uint8Array(msg.stateBytes);
+                emu.gameManager.loadState(bytes);
+                notifyParent('nds-state-loaded', { requestId: msg.requestId });
+              } catch (err) {
+                notifyParent('nds-state-error', {
+                  requestId: msg.requestId,
+                  message: String(err && err.message ? err.message : err),
+                });
+              }
+            }
+            break;
+          case 'nds-restart':
+            if (emu && emu.gameManager && typeof emu.gameManager.restart === 'function') {
+              emu.gameManager.restart();
+            }
+            break;
+        }
+      });
+
+      // Notify parent once iframe script listener is ready to receive nds-boot
+      notifyParent('nds-player-ready');
+    })();
+  </script>
+</body>
+</html>

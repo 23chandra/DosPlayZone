@@ -1,7 +1,7 @@
 {
-  "name": "DOSPLAYZONE — In-Browser Java (J2ME) Gaming Console",
+  "name": "DOSPLAYZONE — In-Browser Nintendo DS & Java Gaming Console",
   "short_name": "DOSPLAYZONE",
-  "description": "Play classic Java (J2ME) Nokia and Gameloft mobile games right in your browser.",
+  "description": "Play Nintendo DS and classic Java (J2ME) games right in your browser.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

@@ -7,6 +7,7 @@ export interface CatalogFilterOptions {
   tag?: string;
   search?: string;
   favoritesOnly?: boolean;
+  instantOnly?: boolean;
   favoriteIds?: ReadonlySet<string>;
   sort?: 'popular' | 'rating' | 'newest' | 'oldest' | 'az';
 }
@@ -52,6 +53,7 @@ export function filterAndSortGames(
     tag = '',
     search = '',
     favoritesOnly = false,
+    instantOnly = false,
     favoriteIds = new Set<string>(),
     sort = 'popular',
   } = opts;
@@ -63,6 +65,7 @@ export function filterAndSortGames(
     if (genre && genre !== 'all' && g.genreCategory !== genre) return false;
     if (era && era !== 'all' && g.era !== era) return false;
     if (favoritesOnly && !favoriteIds.has(g.id)) return false;
+    if (instantOnly && g.requiresRom) return false;
     if (normalizedTag) {
       const hasTag = (g.tags || []).some((t) =>
         t.toLowerCase().includes(normalizedTag)
@@ -97,22 +100,30 @@ export function searchCommandPalette(
 ): GameItem[] {
   const trimmed = query.trim().toLowerCase();
   if (!trimmed) {
-    // Return top local & featured Java highlights when query is empty
-    const localFeatured = games.filter(
-      (g) => !g.requiresRom && g.romUrl && g.romUrl.startsWith('/games/')
+    // Return balanced NDS & Java featured highlights when query is empty
+    const ndsInstant = games.filter((g) => g.system === 'nds' && !g.requiresRom);
+    const ndsFeatured = games.filter((g) => g.system === 'nds' && g.featured);
+    const javaLocal = games.filter(
+      (g) => g.system === 'java' && !g.requiresRom && g.romUrl && g.romUrl.startsWith('/games/')
     );
     const restFeatured = games.filter((g) => g.featured && !g.requiresRom);
     const seen = new Set<string>();
     const pick: GameItem[] = [];
-    for (const pool of [localFeatured, restFeatured, games]) {
+    const addFrom = (pool: readonly GameItem[], cap: number) => {
+      let added = 0;
       for (const g of pool) {
-        if (!seen.has(g.id) && pick.length < limit) {
+        if (!seen.has(g.id) && pick.length < limit && added < cap) {
           seen.add(g.id);
           pick.push(g);
+          added++;
         }
       }
-      if (pick.length >= limit) break;
-    }
+    };
+    addFrom(ndsInstant, 4);
+    addFrom(ndsFeatured, 4);
+    addFrom(javaLocal, 4);
+    addFrom(restFeatured, limit);
+    addFrom(games, limit);
     return pick.slice(0, limit);
   }
 
@@ -164,6 +175,7 @@ export function getSimilarGames(
 }
 
 export interface HomepageCuration {
+  ndsSpotlight: GameItem[];
   topPopular: GameItem[];
   newOnSite: GameItem[];
   javaSpotlight: GameItem[];
@@ -195,10 +207,29 @@ export function getHomepageCuration(games: readonly GameItem[]): HomepageCuratio
 
   const usedPrimary = new Set<string>();
 
+  // Curated Nintendo DS Spotlight (8 1-click Instant-Play NDS titles — zero external ROM required)
+  const ndsInstantPool = games.filter((g) => g.system === 'nds' && !g.requiresRom);
+  const ndsSpotlight = pickByIds(
+    [
+      'ds-craft-nds',
+      'aperture-science-ds',
+      'parking-rampage-ds',
+      'powder-ds',
+      'flappy-bird-ds',
+      'blimp-chicken-ds',
+      'white-space-ds',
+      'tic-tac-ds',
+    ],
+    ndsInstantPool,
+    usedPrimary,
+    8
+  );
+
   // Top popular Java (J2ME) classics
+  const javaPool = games.filter((g) => g.system === 'java');
   const topPopular = pickByIds(
     ['bounce-tales', 'hero-of-sparta', 'super-mario-bros-deluxe-j2me', 'mario-kart-mobile-j2me'],
-    games.filter((g) => !g.requiresRom),
+    javaPool.filter((g) => !g.requiresRom),
     usedPrimary,
     4
   );
@@ -206,7 +237,7 @@ export function getHomepageCuration(games: readonly GameItem[]): HomepageCuratio
   // Non-overlapping "New & Verified" Java titles
   const newOnSite = pickByIds(
     ['assassins-creed-brotherhood-j2me', 'modern-combat-4-zero-hour-j2me', 'spiderman-toxic-city', 'castle-of-magic-j2me'],
-    games.filter((g) => !g.requiresRom),
+    javaPool.filter((g) => !g.requiresRom),
     usedPrimary,
     4
   );
@@ -214,12 +245,13 @@ export function getHomepageCuration(games: readonly GameItem[]): HomepageCuratio
   // Classic Nokia J2ME Spotlight
   const javaSpotlight = pickByIds(
     ['space-impact', 'diamond-rush', 'doom-rpg', 'sachins-gully-cricket'],
-    games,
+    javaPool,
     new Set(usedPrimary),
     4
   );
 
   return {
+    ndsSpotlight,
     topPopular,
     newOnSite,
     javaSpotlight,

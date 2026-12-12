@@ -524,3 +524,35 @@ body {
   height: 24px !important;
 }
 
+/* ==========================================================================
+   Nintendo DS Dual-Screen Frame Sizing Modes
+   ========================================================================== */
+#nds-screen-frame.nds-layout-vertical {
+  aspect-ratio: 2 / 3;
+  height: min(68dvh, 720px);
+  width: auto;
+  max-width: 100%;
+}
+
+@media (max-width: 640px) {
+  #nds-screen-frame.nds-layout-vertical {
+    height: min(56dvh, 520px);
+    width: min(94vw, calc(min(56dvh, 520px) * 2 / 3));
+  }
+}
+
+#nds-screen-frame.nds-layout-horizontal {
+  aspect-ratio: 8 / 3;
+  width: min(94vw, 1080px);
+  height: auto;
+  max-height: 70dvh;
+}
+
+#nds-screen-frame.nds-layout-single {
+  aspect-ratio: 4 / 3;
+  width: min(92vw, 760px);
+  height: auto;
+  max-height: 70dvh;
+}
+
+

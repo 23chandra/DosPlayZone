@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dosplayzone-v6';
+const CACHE_NAME = 'dosplayzone-v7';
 const IS_PREVIEW_HOST =
   self.location.hostname.startsWith('ais-dev-') ||
   self.location.hostname.startsWith('ais-pre-');
@@ -42,7 +42,7 @@ self.addEventListener('fetch', (event) => {
     url.pathname.startsWith('/games/') ||
     url.pathname.startsWith('/pwa-') ||
     (url.pathname.startsWith('/emulators/') &&
-      /\.(wasm|zip|jar|data|png|jpg|svg|webp)$/i.test(url.pathname));
+      /\.(wasm|zip|jar|nds|data|json|js|css|png|jpg|svg|webp)$/i.test(url.pathname));
 
   if (isStaticAsset) {
     event.respondWith(

@@ -9,11 +9,11 @@ interface Props {
 }
 
 const {
-  titleLine1 = "Bounce Tales",
-  titleLine2 = "Classic Nokia Mobile Adventure",
-  system = "Java (J2ME) Core",
-  description = "Guide the iconic red ball through vibrant hills, speed pads, and tricky traps in the beloved Nokia J2ME platformer — running natively in your browser with tactile keypad controls.",
-  coverImage = "/images/covers/java/bounce-tales.jpg"
+  titleLine1 = "Nintendo DS",
+  titleLine2 = "Dual-Screen In-Browser",
+  system = "DeSmuME 2015 • NDS Core",
+  description = "Play Nintendo DS (.nds) games and classic Java (J2ME) titles directly in your browser with dual-screen layouts, touch stylus controls, save states, and zero installs.",
+  coverImage = "/images/covers/nds/ds-craft-nds.svg"
 } = Astro.props;
 ---
 
@@ -39,8 +39,8 @@ const {
         <span class="bg-[#0075ff] text-[#ffffff] text-[11px] sm:text-[12px] font-medium rounded-[7px] px-2 py-0.5 sm:py-1 leading-none shrink-0">
           Live
         </span>
-        <span class="text-[11px] sm:text-[12px] text-[#999999] font-normal tracking-[-0.1px] hidden xs:inline">
-          Nokia MIDP 2.0 Runtime
+        <span id="hero-runtime-label" class="text-[11px] sm:text-[12px] text-[#999999] font-normal tracking-[-0.1px] hidden xs:inline">
+          Dual-Screen WebAssembly &amp; MIDP 2.0
         </span>
       </div>
 
@@ -69,14 +69,17 @@ const {
         <!-- Quick Switcher Tabs -->
         <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1 w-full sm:w-auto">
           <span class="text-[11px] sm:text-[12px] text-[#737373] mr-1 shrink-0">Featured:</span>
-          <button type="button" class="hero-switch-btn px-2.5 sm:px-3 py-1.5 rounded-[7px] bg-[#292929] text-[#ffffff] text-[11px] sm:text-[12px] font-medium border border-white/10 transition-colors cursor-pointer shrink-0 whitespace-nowrap" data-game="bounce">
-            Bounce Tales
+          <button type="button" class="hero-switch-btn px-2.5 sm:px-3 py-1.5 rounded-[7px] bg-[#292929] text-[#ffffff] text-[11px] sm:text-[12px] font-medium border border-white/10 transition-colors cursor-pointer shrink-0 whitespace-nowrap" data-game="dscraft">
+            DScraft (NDS)
+          </button>
+          <button type="button" class="hero-switch-btn px-2.5 sm:px-3 py-1.5 rounded-[7px] bg-transparent text-[#999999] hover:text-[#ffffff] text-[11px] sm:text-[12px] font-medium border border-transparent hover:border-white/10 transition-colors cursor-pointer shrink-0 whitespace-nowrap" data-game="aperture">
+            Portal DS (NDS)
+          </button>
+          <button type="button" class="hero-switch-btn px-2.5 sm:px-3 py-1.5 rounded-[7px] bg-transparent text-[#999999] hover:text-[#ffffff] text-[11px] sm:text-[12px] font-medium border border-transparent hover:border-white/10 transition-colors cursor-pointer shrink-0 whitespace-nowrap" data-game="bounce">
+            Bounce Tales (Java)
           </button>
           <button type="button" class="hero-switch-btn px-2.5 sm:px-3 py-1.5 rounded-[7px] bg-transparent text-[#999999] hover:text-[#ffffff] text-[11px] sm:text-[12px] font-medium border border-transparent hover:border-white/10 transition-colors cursor-pointer shrink-0 whitespace-nowrap" data-game="assassin">
             Assassin's Creed
-          </button>
-          <button type="button" class="hero-switch-btn px-2.5 sm:px-3 py-1.5 rounded-[7px] bg-transparent text-[#999999] hover:text-[#ffffff] text-[11px] sm:text-[12px] font-medium border border-transparent hover:border-white/10 transition-colors cursor-pointer shrink-0 whitespace-nowrap" data-game="cricket">
-            Sachin's Cricket
           </button>
         </div>
 
@@ -84,7 +87,7 @@ const {
         <div class="flex items-center gap-2 sm:gap-2.5 w-full sm:w-auto">
           <a
             id="hero-details-link"
-            href="/game/bounce-tales"
+            href="/game/ds-craft-nds"
             class="bg-[#292929] hover:bg-[#333333] text-[#ffffff] text-[13px] sm:text-[14px] font-medium rounded-[7px] px-3 sm:px-3.5 py-2 border border-white/10 transition-colors flex items-center justify-center gap-1.5 shrink-0"
             title="View game details & controls"
           >
@@ -108,9 +111,9 @@ const {
             type="button"
             id="hero-play-btn"
             class="flex-1 sm:flex-initial bg-[#0075ff] hover:brightness-110 text-[#ffffff] text-[13px] sm:text-[14px] font-medium rounded-[7px] px-4 py-2 transition-all flex items-center justify-center gap-2 cursor-pointer"
-            data-game-id="bounce-tales"
-            data-game-title="Bounce Tales (Nokia)"
-            data-system="java"
+            data-game-id="ds-craft-nds"
+            data-game-title="DScraft (Minecraft DS)"
+            data-system="nds"
           >
             <svg class="w-4.5 h-4.5 fill-current shrink-0" viewBox="0 0 24 24">
               <path d="M8 5v14l11-7z"/>

@@ -23,16 +23,26 @@ interface Props {
 const { game } = Astro.props;
 const similarGames = getSimilarGames(allGames, game, 4);
 
-const systemControls = [
-  { keys: 'Arrow Keys / WASD', action: 'Nokia D-Pad Navigation' },
-  { keys: 'Enter / Space / Key 5', action: 'Center Fire / Select' },
-  { keys: 'Q / E (or Touch Pad)', action: 'Left Soft Key / Right Soft Key' },
-  { keys: 'Num Keys 0–9, *, #', action: 'Full T9 Mobile Keypad' },
-];
+const systemControls =
+  game.system === 'nds'
+    ? [
+        { keys: 'Arrow Keys / WASD', action: 'Nintendo DS D-Pad' },
+        { keys: 'X / Z / S / A', action: 'DS Action Buttons (A / B / X / Y)' },
+        { keys: 'Q / W', action: 'Left / Right Shoulder (L / R)' },
+        { keys: 'Mouse Click / Touch', action: 'Bottom Screen Touch Stylus' },
+        { keys: 'Enter / Right Shift', action: 'Start / Select' },
+        { keys: 'M / Tab', action: 'Microphone Blow / Swap Screens' },
+      ]
+    : [
+        { keys: 'Arrow Keys / WASD', action: 'Nokia D-Pad Navigation' },
+        { keys: 'Enter / Space / Key 5', action: 'Center Fire / Select' },
+        { keys: 'Q / E (or Touch Pad)', action: 'Left Soft Key / Right Soft Key' },
+        { keys: 'Num Keys 0–9, *, #', action: 'Full T9 Mobile Keypad' },
+      ];
 ---
 
 <Layout
-  title={`${game.title} (${game.year}) — Play Java (J2ME) on DOSPLAYZONE`}
+  title={`${game.title} (${game.year}) — Play ${game.systemName} on DOSPLAYZONE`}
   description={game.description}
 >
   <Sidebar activePage="library" />
@@ -130,9 +140,13 @@ const systemControls = [
                 <button
                   class="launch-game-btn bg-[#0075ff] hover:brightness-110 text-[#ffffff] text-[14px] font-semibold rounded-[8px] px-6 py-3 transition-all flex items-center gap-2 cursor-pointer shadow-lg shadow-[#0075ff]/25"
                   data-game-id={game.id}
+                  data-game-title={game.title}
+                  data-system={game.system}
+                  data-rom-url={game.romUrl}
+                  data-executable={game.executable}
                 >
                   <svg class="w-4.5 h-4.5 fill-current" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
-                  <span>Play Now in Browser</span>
+                  <span>{game.requiresRom ? 'Load ROM & Play in Browser' : 'Play Now in Browser'}</span>
                 </button>
 
                 <button
@@ -168,8 +182,10 @@ const systemControls = [
                   {game.rating} / 5.0
                 </span>
                 {game.plays && <span>{game.plays}</span>}
-                <span class="text-emerald-400">
-                  Zero-Install Instant Play Ready
+                <span class={game.requiresRom ? 'text-[#0075ff]' : 'text-emerald-400'}>
+                  {game.requiresRom
+                    ? 'Bring Your Own .NDS / .ZIP ROM (Saved in Browser)'
+                    : 'Zero-Install Instant Play Ready'}
                 </span>
               </div>
             </div>
@@ -220,7 +236,9 @@ const systemControls = [
               </li>
               <li class="flex items-center gap-2">
                 <span class="w-1.5 h-1.5 rounded-full bg-[#0075ff]"></span>
-                Tactile Nokia keypad &amp; custom keyboard controls
+                {game.system === 'nds'
+                  ? 'Dual-screen layouts (Top/Bottom, Side-by-Side, Single)'
+                  : 'Tactile Nokia keypad & custom keyboard controls'}
               </li>
             </ul>
           </div>
@@ -264,6 +282,10 @@ const systemControls = [
                 <button
                   class="launch-game-btn bg-[#0075ff] hover:brightness-110 text-[#ffffff] text-[11px] font-medium px-3 py-1.5 rounded-[7px] transition-all cursor-pointer"
                   data-game-id={sim.id}
+                  data-game-title={sim.title}
+                  data-system={sim.system}
+                  data-rom-url={sim.romUrl}
+                  data-executable={sim.executable}
                 >
                   Play
                 </button>

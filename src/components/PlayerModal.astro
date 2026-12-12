@@ -324,5 +324,195 @@ const nokiaKeys = [
         </div>
       </div>
     </div>
+
+    <!-- Nintendo DS Dual-Screen Console Chassis -->
+    <div
+      id="nds-console-screen"
+      class="hidden relative w-full max-w-6xl h-full max-h-[calc(100dvh-56px)] sm:max-h-[calc(100vh-76px)] flex flex-col items-center justify-center gap-2.5 p-2 sm:p-4 select-none"
+    >
+      <!-- NDS Quick Control Bar -->
+      <div id="nds-controls-bar" class="w-full max-w-4xl bg-[#212121] border border-white/10 rounded-[10px] px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <!-- Screen Layout Selector -->
+        <div class="flex items-center gap-1 overflow-x-auto no-scrollbar">
+          <span class="text-[10px] font-semibold text-[#737373] uppercase tracking-wider px-1 hidden sm:inline">Screens:</span>
+          <button type="button" class="nds-layout-btn px-2 py-1 rounded-[7px] text-[11px] font-medium bg-[#0075ff] text-[#ffffff] cursor-pointer whitespace-nowrap transition-colors" data-nds-layout="top/bottom">
+            Top / Bottom
+          </button>
+          <button type="button" class="nds-layout-btn px-2 py-1 rounded-[7px] text-[11px] font-medium bg-[#292929] text-[#999999] hover:text-[#ffffff] cursor-pointer whitespace-nowrap transition-colors" data-nds-layout="left/right">
+            Side-by-Side
+          </button>
+          <button type="button" class="nds-layout-btn px-2 py-1 rounded-[7px] text-[11px] font-medium bg-[#292929] text-[#999999] hover:text-[#ffffff] cursor-pointer whitespace-nowrap transition-colors" data-nds-layout="top only">
+            Top Only
+          </button>
+          <button type="button" class="nds-layout-btn px-2 py-1 rounded-[7px] text-[11px] font-medium bg-[#292929] text-[#999999] hover:text-[#ffffff] cursor-pointer whitespace-nowrap transition-colors" data-nds-layout="bottom only">
+            Touch Only
+          </button>
+          <button type="button" id="nds-swap-screen-btn" class="px-2 py-1 rounded-[7px] text-[11px] font-medium bg-[#292929] hover:bg-[#333333] text-[#ffffff] border border-white/10 cursor-pointer whitespace-nowrap transition-colors" title="Swap Top/Bottom Screens (Tab)">
+            ⇄ Swap
+          </button>
+        </div>
+
+        <!-- Core, Mic & Touch Pad Controls -->
+        <div class="flex items-center gap-1.5 shrink-0">
+          <select
+            id="nds-core-select"
+            class="bg-[#292929] text-[#ffffff] text-[11px] font-medium px-2 py-1 rounded-[7px] border border-white/10 focus:outline-none focus:border-[#0075ff] cursor-pointer"
+            title="Select NDS WebAssembly Core"
+          >
+            <option value="desmume2015">DeSmuME 2015 (Fast / No BIOS)</option>
+            <option value="melonds">melonDS (Accurate)</option>
+          </select>
+
+          <button
+            type="button"
+            id="nds-mic-btn"
+            class="px-2.5 py-1 rounded-[7px] text-[11px] font-medium bg-[#292929] hover:bg-[#333333] active:bg-[#0075ff] text-[#ffffff] border border-white/10 cursor-pointer transition-colors touch-manipulation"
+            title="Hold to simulate DS Microphone blow (Shortcut: M)"
+          >
+            🎙 Mic
+          </button>
+
+          <button
+            type="button"
+            id="nds-toggle-pad-btn"
+            class="px-2.5 py-1 rounded-[7px] text-[11px] font-medium bg-[#292929] hover:bg-[#333333] text-[#cccccc] hover:text-[#ffffff] border border-white/10 cursor-pointer transition-colors"
+            title="Toggle On-Screen DS Gamepad"
+          >
+            🎮 Pad
+          </button>
+        </div>
+      </div>
+
+      <!-- NDS Dual-Screen Bezel -->
+      <div
+        id="nds-screen-frame"
+        class="nds-layout-vertical relative bg-[#121212] rounded-[16px] p-1.5 sm:p-2 border border-white/10 shadow-2xl shadow-black flex items-center justify-center overflow-hidden mx-auto"
+      >
+        <iframe
+          id="nds-frame"
+          class="w-full h-full border-0 block bg-[#000000] rounded-[10px]"
+          allow="autoplay; fullscreen; gamepad"
+          title="Nintendo DS WebAssembly Emulator"
+        ></iframe>
+
+        <!-- Interactive Local ROM Picker Overlay (for catalog entries without bundled commercial ROM) -->
+        <div
+          id="nds-rom-overlay"
+          class="hidden absolute inset-0 z-30 bg-[#0a0a0c]/95 backdrop-blur-md flex items-center justify-center p-4 sm:p-6 overflow-y-auto"
+        >
+          <div class="w-full max-w-md rounded-[16px] bg-[#212121] border border-white/10 p-5 sm:p-6 text-center space-y-4">
+            <div class="w-11 h-11 mx-auto rounded-[10px] bg-[#0075ff]/15 border border-[#0075ff]/35 text-[#0075ff] flex items-center justify-center">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+              </svg>
+            </div>
+            <div>
+              <span class="inline-block px-2.5 py-0.5 rounded-[7px] bg-[#292929] text-[#0075ff] border border-white/10 text-[10px] font-semibold uppercase tracking-wider mb-2">
+                Nintendo DS • DeSmuME 2015
+              </span>
+              <h3 id="nds-rom-overlay-title" class="text-[17px] sm:text-[19px] font-bold text-[#ffffff]">
+                Load Your Nintendo DS ROM
+              </h3>
+              <p id="nds-rom-overlay-desc" class="text-[12px] sm:text-[13px] text-[#999999] mt-1.5 leading-relaxed">
+                Commercial Nintendo DS retail games are copyrighted and cannot be bundled on our server. Select your own .nds, .zip, or .7z backup file to play in browser — or launch a 1-click Instant-Play game right now!
+              </p>
+            </div>
+
+            <label class="inline-flex items-center justify-center gap-2 text-[12px] text-[#cccccc] cursor-pointer select-none">
+              <input type="checkbox" id="nds-remember-rom-chk" checked class="accent-[#0075ff] rounded cursor-pointer" />
+              <span>Remember ROM in browser storage (1-click next time)</span>
+            </label>
+
+            <input type="file" id="nds-byo-file-input" class="hidden" accept=".nds,.zip,.7z" />
+            <div class="flex flex-col sm:flex-row items-center justify-center gap-2 pt-1">
+              <button
+                type="button"
+                id="nds-byo-select-btn"
+                class="w-full sm:w-auto px-5 py-2.5 rounded-[7px] bg-[#0075ff] hover:brightness-110 text-[#ffffff] text-[13px] font-medium transition-all cursor-pointer"
+              >
+                Select .nds / .zip File
+              </button>
+              <a
+                href="/library?system=nds&instant=1"
+                id="nds-browse-instant-link"
+                class="w-full sm:w-auto px-4 py-2.5 rounded-[7px] bg-[#292929] hover:bg-[#333333] text-[#ffffff] text-[13px] font-medium border border-white/10 transition-colors"
+              >
+                All Instant-Play NDS (10)
+              </a>
+            </div>
+
+            <!-- 1-Click Playable Alternatives Right Here -->
+            <div class="pt-3 border-t border-white/10 space-y-2">
+              <p class="text-[11px] font-semibold uppercase tracking-wider text-[#22c55e]">
+                Or Play Free Instant-Boot NDS Now (No File Needed):
+              </p>
+              <div class="flex flex-wrap items-center justify-center gap-1.5">
+                <button type="button" class="nds-quick-instant-btn px-2.5 py-1 rounded-[7px] bg-[#292929] hover:bg-[#0075ff] text-[11px] font-medium text-[#ffffff] border border-white/10 transition-colors cursor-pointer" data-quick-id="ds-craft-nds">
+                  ▶ DScraft (Minecraft)
+                </button>
+                <button type="button" class="nds-quick-instant-btn px-2.5 py-1 rounded-[7px] bg-[#292929] hover:bg-[#0075ff] text-[11px] font-medium text-[#ffffff] border border-white/10 transition-colors cursor-pointer" data-quick-id="parking-rampage-ds">
+                  ▶ Parkin'Rampage
+                </button>
+                <button type="button" class="nds-quick-instant-btn px-2.5 py-1 rounded-[7px] bg-[#292929] hover:bg-[#0075ff] text-[11px] font-medium text-[#ffffff] border border-white/10 transition-colors cursor-pointer" data-quick-id="powder-ds">
+                  ▶ POWDER RPG
+                </button>
+                <button type="button" class="nds-quick-instant-btn px-2.5 py-1 rounded-[7px] bg-[#292929] hover:bg-[#0075ff] text-[11px] font-medium text-[#ffffff] border border-white/10 transition-colors cursor-pointer" data-quick-id="aperture-science-ds">
+                  ▶ Portal DS
+                </button>
+              </div>
+            </div>
+
+            <p class="text-[11px] text-[#737373]">
+              Runs 100% locally in WebAssembly • Zero BIOS required • Mouse &amp; Touch Stylus ready
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Virtual On-Screen DS Controller (Shown on mobile or when Pad is toggled) -->
+      <div id="nds-virtual-pad" class="hidden w-full max-w-3xl bg-[#212121]/95 border border-white/10 rounded-[12px] p-2.5 flex items-center justify-between gap-2 shrink-0">
+        <!-- Left Cluster: L + D-Pad -->
+        <div class="flex items-center gap-2.5">
+          <button type="button" class="nds-vbtn px-3 py-2 rounded-[7px] bg-[#292929] active:bg-[#0075ff] text-white text-[11px] font-bold border border-white/10 cursor-pointer touch-manipulation" data-nds-btn="10">L</button>
+          <div class="grid grid-cols-3 gap-1">
+            <div></div>
+            <button type="button" class="nds-vbtn w-8 h-8 rounded-[7px] bg-[#292929] active:bg-[#0075ff] text-white text-[11px] border border-white/10 cursor-pointer touch-manipulation" data-nds-btn="4">▲</button>
+            <div></div>
+            <button type="button" class="nds-vbtn w-8 h-8 rounded-[7px] bg-[#292929] active:bg-[#0075ff] text-white text-[11px] border border-white/10 cursor-pointer touch-manipulation" data-nds-btn="6">◀</button>
+            <div class="w-8 h-8 rounded-[7px] bg-[#181818] border border-white/5"></div>
+            <button type="button" class="nds-vbtn w-8 h-8 rounded-[7px] bg-[#292929] active:bg-[#0075ff] text-white text-[11px] border border-white/10 cursor-pointer touch-manipulation" data-nds-btn="7">▶</button>
+            <div></div>
+            <button type="button" class="nds-vbtn w-8 h-8 rounded-[7px] bg-[#292929] active:bg-[#0075ff] text-white text-[11px] border border-white/10 cursor-pointer touch-manipulation" data-nds-btn="5">▼</button>
+            <div></div>
+          </div>
+        </div>
+
+        <!-- Center Cluster: Select / Start -->
+        <div class="flex flex-col sm:flex-row items-center gap-1.5">
+          <button type="button" class="nds-vbtn px-2.5 py-1.5 rounded-[7px] bg-[#292929] active:bg-[#0075ff] text-[#cccccc] text-[10px] font-semibold uppercase border border-white/10 cursor-pointer touch-manipulation" data-nds-btn="2">Select</button>
+          <button type="button" class="nds-vbtn px-2.5 py-1.5 rounded-[7px] bg-[#292929] active:bg-[#0075ff] text-[#ffffff] text-[10px] font-semibold uppercase border border-white/10 cursor-pointer touch-manipulation" data-nds-btn="3">Start</button>
+        </div>
+
+        <!-- Right Cluster: ABXY + R -->
+        <div class="flex items-center gap-2.5">
+          <div class="grid grid-cols-3 gap-1">
+            <div></div>
+            <button type="button" class="nds-vbtn w-8 h-8 rounded-[7px] bg-[#292929] active:bg-[#0075ff] text-white text-[11px] font-bold border border-white/10 cursor-pointer touch-manipulation" data-nds-btn="9">X</button>
+            <div></div>
+            <button type="button" class="nds-vbtn w-8 h-8 rounded-[7px] bg-[#292929] active:bg-[#0075ff] text-white text-[11px] font-bold border border-white/10 cursor-pointer touch-manipulation" data-nds-btn="1">Y</button>
+            <div></div>
+            <button type="button" class="nds-vbtn w-8 h-8 rounded-[7px] bg-[#0075ff] active:brightness-125 text-white text-[11px] font-bold border border-white/10 cursor-pointer touch-manipulation" data-nds-btn="8">A</button>
+            <div></div>
+            <button type="button" class="nds-vbtn w-8 h-8 rounded-[7px] bg-[#292929] active:bg-[#0075ff] text-white text-[11px] font-bold border border-white/10 cursor-pointer touch-manipulation" data-nds-btn="0">B</button>
+            <div></div>
+          </div>
+          <button type="button" class="nds-vbtn px-3 py-2 rounded-[7px] bg-[#292929] active:bg-[#0075ff] text-white text-[11px] font-bold border border-white/10 cursor-pointer touch-manipulation" data-nds-btn="11">R</button>
+        </div>
+      </div>
+
+      <p class="text-[10.5px] text-[#737373] text-center hidden sm:block shrink-0">
+        Click or drag directly on the bottom DS screen for Touch Stylus • Keyboard: Arrows D-Pad, X=A, Z=B, S=X, A=Y, Q/W=L/R, Enter=Start, M=Mic, Tab=Swap
+      </p>
+    </div>
   </main>
 </div>

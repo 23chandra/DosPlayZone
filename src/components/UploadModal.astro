@@ -14,12 +14,12 @@
 
     <!-- Modal Title -->
     <div class="mb-5 sm:mb-6 pr-8">
-      <span class="text-[11px] sm:text-[12px] font-medium text-[#0075ff] uppercase tracking-wider block">Local Browser Emulator</span>
+      <span class="text-[11px] sm:text-[12px] font-medium text-[#0075ff] uppercase tracking-wider block">Local Browser Emulators</span>
       <h2 class="text-[18px] sm:text-[20px] font-bold text-[#ffffff] tracking-[-0.44px] leading-[1.33] mt-1">
-        Upload Your Java (J2ME) Game
+        Upload Nintendo DS or Java Game
       </h2>
       <p class="text-[13px] sm:text-[14px] text-[#999999] leading-[1.5] tracking-[-0.14px] mt-1 font-normal">
-        Drag & drop any Java J2ME mobile game archive (.jar or .jad). Everything runs 100% locally inside your browser Nokia virtual machine.
+        Drag &amp; drop any Nintendo DS ROM (.nds, .zip, .7z) or Java J2ME archive (.jar, .jad). Everything executes 100% locally inside your browser.
       </p>
     </div>
 
@@ -28,7 +28,7 @@
       id="dropzone" 
       class="border-2 border-dashed border-white/15 hover:border-[#0075ff] rounded-[10px] p-5 sm:p-8 flex flex-col items-center justify-center text-center bg-[#292929] transition-colors cursor-pointer group"
     >
-      <input type="file" id="rom-file-input" class="hidden" accept=".jar,.jad" />
+      <input type="file" id="rom-file-input" class="hidden" accept=".nds,.zip,.7z,.jar,.jad" />
       
       <div class="w-10 sm:w-12 h-10 sm:h-12 rounded-[7px] bg-[#212121] text-[#999999] group-hover:text-[#ffffff] flex items-center justify-center mb-2.5 sm:mb-3 transition-colors">
         <svg class="w-5 sm:w-6 h-5 sm:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -37,7 +37,7 @@
       </div>
 
       <span class="text-[13px] sm:text-[14px] font-medium text-[#ffffff]">
-        Drag & drop your Java .JAR or .JAD file here
+        Drag &amp; drop your .NDS, .ZIP, .JAR or .JAD file here
       </span>
       <span class="text-[11px] sm:text-[12px] text-[#999999] mt-1">
         or <span class="text-[#0075ff] underline underline-offset-2">browse files from your device</span>
@@ -45,9 +45,9 @@
 
       <!-- Supported File Formats Tags -->
       <div class="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 mt-4 sm:mt-5 pt-3 sm:pt-4 border-t border-white/10 max-w-lg">
+        <span class="text-[10px] sm:text-[11px] px-2.5 py-1 rounded-[7px] bg-[#212121] text-[#0075ff] border border-[#0075ff]/30 font-medium">Nintendo DS: .nds .zip .7z</span>
         <span class="text-[10px] sm:text-[11px] px-2.5 py-1 rounded-[7px] bg-[#212121] text-[#00ff66] border border-[#00ff66]/30 font-medium">Java J2ME: .jar .jad</span>
-        <span class="text-[10px] sm:text-[11px] px-2.5 py-1 rounded-[7px] bg-[#212121] text-[#0075ff] border border-[#0075ff]/30 font-medium">MIDP 2.0 / CLDC 1.1</span>
-        <span class="text-[10px] sm:text-[11px] px-2.5 py-1 rounded-[7px] bg-[#212121] text-[#cccccc] border border-white/10 font-medium">240×320 Nokia Profile</span>
+        <span class="text-[10px] sm:text-[11px] px-2.5 py-1 rounded-[7px] bg-[#212121] text-[#cccccc] border border-white/10 font-medium">Auto-Detected Core</span>
       </div>
     </div>
 
@@ -56,24 +56,24 @@
       <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
       </svg>
-      <span id="unsupported-format-text">Unsupported format. Please select a Java J2ME .jar or .jad file.</span>
+      <span id="unsupported-format-text">Unsupported format. Please select a Nintendo DS (.nds, .zip, .7z) or Java (.jar, .jad) file.</span>
     </div>
 
     <!-- Detected Game Details -->
     <div id="file-info-box" class="hidden mt-4 p-3 sm:p-3.5 rounded-[10px] bg-[#292929] border border-white/10">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
-          <div class="w-8 h-8 rounded-[7px] bg-[#212121] flex items-center justify-center text-[#00ff66] font-bold text-[10px] uppercase shrink-0" id="detected-badge">
-            JAVA
+          <div class="w-8 h-8 rounded-[7px] bg-[#212121] flex items-center justify-center text-[#0075ff] font-bold text-[10px] uppercase shrink-0" id="detected-badge">
+            NDS
           </div>
           <div class="min-w-0 flex-1">
-            <h4 class="text-[13px] sm:text-[14px] font-semibold text-[#ffffff] truncate" id="detected-filename">game.jar</h4>
+            <h4 class="text-[13px] sm:text-[14px] font-semibold text-[#ffffff] truncate" id="detected-filename">game.nds</h4>
             <span class="text-[11px] sm:text-[12px] text-[#999999]" id="detected-filesize">0 KB</span>
           </div>
         </div>
 
-        <span class="bg-[#212121] text-[12px] text-[#00ff66] border border-[#00ff66]/30 rounded-[7px] px-3 py-1.5 w-full sm:w-auto text-center shrink-0 font-medium">
-          Java J2ME Core
+        <span id="detected-core-label" class="bg-[#212121] text-[12px] text-[#0075ff] border border-[#0075ff]/30 rounded-[7px] px-3 py-1.5 w-full sm:w-auto text-center shrink-0 font-medium">
+          DeSmuME 2015 NDS
         </span>
       </div>
 
@@ -85,7 +85,7 @@
         <svg class="w-4 h-4 fill-current shrink-0" viewBox="0 0 24 24">
           <path d="M8 5v14l11-7z"/>
         </svg>
-        <span>Launch Java Game in Browser</span>
+        <span id="launch-uploaded-label">Launch Game in Browser</span>
       </button>
     </div>
   </div>
