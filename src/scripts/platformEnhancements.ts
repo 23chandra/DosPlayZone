@@ -29,7 +29,7 @@ import {
 type EmulatorManagerLike = {
   launchGame: (opts: {
     title: string;
-    system: 'dos' | 'ps1' | 'java' | 'win95' | 'winxp';
+    system: 'java';
     gameId?: string;
     fileOrUrl?: File | Blob | string;
     romUrl?: string;
@@ -42,7 +42,7 @@ type EmulatorManagerLike = {
 let activeRecorder: MediaRecorder | null = null;
 let recordedChunks: Blob[] = [];
 let gamepadRafId: number | null = null;
-let listeningRemap: { system: 'dos' | 'java'; action: string; btn: HTMLButtonElement } | null = null;
+let listeningRemap: { system: 'java'; action: string; btn: HTMLButtonElement } | null = null;
 let deferredInstallPrompt: any = null;
 let cachedKeybindings: KeyBindingsConfig = getKeybindings();
 
@@ -51,25 +51,19 @@ export function getActiveKeybindings(): KeyBindingsConfig {
 }
 
 export function findActiveEmulatorCanvas(): HTMLCanvasElement | null {
-  const candidates: (HTMLCanvasElement | null)[] = [
-    document.querySelector('#dos-viewport canvas') as HTMLCanvasElement | null,
-    document.querySelector('#v86-screen-container canvas') as HTMLCanvasElement | null,
-  ];
+  const candidates: (HTMLCanvasElement | null)[] = [];
 
-  // Try same-origin iframes (WinXP BoxedWine, J2ME, PS1)
-  for (const frameId of ['winxp-frame', 'j2me-frame', 'ps1-frame']) {
-    const iframe = document.getElementById(frameId) as HTMLIFrameElement | null;
-    try {
-      const innerCanvas = iframe?.contentDocument?.querySelector('canvas') as HTMLCanvasElement | null;
-      if (innerCanvas && innerCanvas.width > 0 && innerCanvas.height > 0) {
-        candidates.unshift(innerCanvas);
-      }
-    } catch {
-      // ignore cross-origin
+  const iframe = document.getElementById('j2me-frame') as HTMLIFrameElement | null;
+  try {
+    const innerCanvas = iframe?.contentDocument?.querySelector('canvas') as HTMLCanvasElement | null;
+    if (innerCanvas && innerCanvas.width > 0 && innerCanvas.height > 0) {
+      candidates.push(innerCanvas);
     }
+  } catch {
+    // ignore cross-origin
   }
 
-  const fallback = document.getElementById('emulator-canvas') as HTMLCanvasElement | null;
+  const fallback = document.getElementById('j2me-canvas') as HTMLCanvasElement | null;
   if (fallback && !fallback.classList.contains('hidden')) {
     candidates.push(fallback);
   }
@@ -250,7 +244,7 @@ function setupCommandPalette(manager: EmulatorManagerLike) {
     if (currentResults.length === 0) {
       resultsEl.innerHTML = `
         <div class="py-10 text-center text-[13px] text-[#737373]">
-          No games matched "<span class="text-[#ffffff]">${query.replace(/</g, '&lt;')}</span>". Try searching by console (DOS, WinXP, Java) or year.
+          No Java games matched "<span class="text-[#ffffff]">${query.replace(/</g, '&lt;')}</span>". Try searching by title, genre, tag (Gameloft, Nokia, Cricket), or year.
         </div>
       `;
       return;
@@ -424,7 +418,7 @@ function setupKeyRemapperAndGamepadTester(manager: EmulatorManagerLike) {
 
   const renderBindingLabels = () => {
     document.querySelectorAll<HTMLButtonElement>('.remap-key-btn').forEach((btn) => {
-      const sys = btn.getAttribute('data-system') as 'dos' | 'java';
+      const sys = (btn.getAttribute('data-system') || 'java') as 'java';
       const action = btn.getAttribute('data-action') || '';
       const code = (cachedKeybindings[sys] as Record<string, string>)?.[action] || '';
       btn.textContent = formatKeyCodeLabel(code);
@@ -437,7 +431,7 @@ function setupKeyRemapperAndGamepadTester(manager: EmulatorManagerLike) {
   document.querySelectorAll<HTMLButtonElement>('.remap-key-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       renderBindingLabels();
-      const sys = btn.getAttribute('data-system') as 'dos' | 'java';
+      const sys = (btn.getAttribute('data-system') || 'java') as 'java';
       const action = btn.getAttribute('data-action') || '';
       listeningRemap = { system: sys, action, btn };
       btn.textContent = 'Press key...';

@@ -1,7 +1,7 @@
 {
-  "name": "DOSPLAYZONE — In-Browser Retro Gaming Console",
+  "name": "DOSPLAYZONE — In-Browser Java (J2ME) Gaming Console",
   "short_name": "DOSPLAYZONE",
-  "description": "Play MS-DOS, Windows XP, Java J2ME, PlayStation 1, and Windows 95 classics right in your browser.",
+  "description": "Play classic Java (J2ME) Nokia and Gameloft mobile games right in your browser.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

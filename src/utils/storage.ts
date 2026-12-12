@@ -9,15 +9,6 @@ export interface RecentGameEntry {
 }
 
 export interface KeyBindingsConfig {
-  dos: {
-    up: string;
-    down: string;
-    left: string;
-    right: string;
-    fire: string;
-    use: string;
-    strafe: string;
-  };
   java: {
     up: string;
     down: string;
@@ -49,15 +40,6 @@ export const STORAGE_KEYS = {
 } as const;
 
 export const DEFAULT_KEYBINDINGS: KeyBindingsConfig = {
-  dos: {
-    up: 'ArrowUp',
-    down: 'ArrowDown',
-    left: 'ArrowLeft',
-    right: 'ArrowRight',
-    fire: 'ControlLeft',
-    use: 'Space',
-    strafe: 'AltLeft',
-  },
   java: {
     up: 'ArrowUp',
     down: 'ArrowDown',
@@ -172,7 +154,6 @@ export function getKeybindings(store?: KeyValueStore): KeyBindingsConfig {
     if (!raw) return structuredClone(DEFAULT_KEYBINDINGS);
     const parsed = JSON.parse(raw);
     return {
-      dos: { ...DEFAULT_KEYBINDINGS.dos, ...(parsed?.dos || {}) },
       java: { ...DEFAULT_KEYBINDINGS.java, ...(parsed?.java || {}) },
     };
   } catch {
@@ -185,7 +166,6 @@ export function saveKeybindings(
   store?: KeyValueStore
 ): KeyBindingsConfig {
   const merged: KeyBindingsConfig = {
-    dos: { ...DEFAULT_KEYBINDINGS.dos, ...config.dos },
     java: { ...DEFAULT_KEYBINDINGS.java, ...config.java },
   };
   const s = resolveStore(store);
@@ -360,7 +340,6 @@ export function validateBackupBundle(raw: unknown): BackupBundle | null {
     recents: Array.isArray(obj.recents) ? obj.recents : [],
     keybindings: obj.keybindings
       ? {
-          dos: { ...DEFAULT_KEYBINDINGS.dos, ...(obj.keybindings.dos || {}) },
           java: { ...DEFAULT_KEYBINDINGS.java, ...(obj.keybindings.java || {}) },
         }
       : structuredClone(DEFAULT_KEYBINDINGS),

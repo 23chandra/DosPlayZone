@@ -9,21 +9,19 @@ import {
   searchCommandPalette,
 } from './catalog';
 
-test('catalog contains zero duplicate game IDs and authentic fixed covers', () => {
+test('catalog contains only Java (J2ME) games with unique IDs and authentic covers', () => {
   const ids = allGames.map((g) => g.id);
   const uniqueIds = new Set(ids);
   assert.equal(ids.length, uniqueIds.size, 'All game IDs must be unique');
+  assert.ok(allGames.length > 0, 'Catalog should not be empty');
+  assert.ok(
+    allGames.every((g) => g.system === 'java'),
+    'Every game in the catalog must be a Java (J2ME) title'
+  );
 
-  const doom = allGames.find((g) => g.id === 'doom-1993');
-  assert.ok(doom, 'doom-1993 should exist');
-  assert.equal(doom.coverImage, '/images/covers/doom-1993.jpg');
-
-  const pacman = allGames.find((g) => g.id === 'pacman-dos');
-  assert.ok(pacman, 'pacman-dos should exist');
-  assert.equal(pacman.coverImage, '/images/covers/pacman-classic.jpg');
-
-  const duplicateDoom = allGames.find((g) => g.id === 'doom_dos');
-  assert.equal(duplicateDoom, undefined, 'duplicate archive.org doom_dos should be removed');
+  const bounce = allGames.find((g) => g.id === 'bounce-tales');
+  assert.ok(bounce, 'bounce-tales should exist');
+  assert.equal(bounce.coverImage, '/images/covers/java/bounce-tales.jpg');
 });
 
 test('parsePlaysCount parses k, m, and numeric formats accurately', () => {
@@ -33,12 +31,12 @@ test('parsePlaysCount parses k, m, and numeric formats accurately', () => {
   assert.equal(parsePlaysCount(undefined), 0);
 });
 
-test('filterAndSortGames filters by era 1980-1988, system, and favorites', () => {
-  const goldenEra = filterAndSortGames(allGames, { era: '1980-1988' });
-  assert.ok(goldenEra.length > 0, '1980-1988 era should return classic games');
-  assert.ok(goldenEra.every((g) => g.era === '1980-1988'));
+test('filterAndSortGames filters by era, genre, and favorites', () => {
+  const goldenMobile = filterAndSortGames(allGames, { era: '2001-2008' });
+  assert.ok(goldenMobile.length > 0, '2001-2008 era should return classic J2ME games');
+  assert.ok(goldenMobile.every((g) => g.era === '2001-2008'));
 
-  const favSet = new Set(['doom-1993', 'pinball-xp']);
+  const favSet = new Set(['bounce-tales', 'hero-of-sparta']);
   const favs = filterAndSortGames(allGames, {
     favoritesOnly: true,
     favoriteIds: favSet,
@@ -62,14 +60,14 @@ test('getHomepageCuration produces distinct non-overlapping Top Popular and New 
 });
 
 test('searchCommandPalette prioritizes exact/prefix title matches', () => {
-  const results = searchCommandPalette(allGames, 'doom', 5);
+  const results = searchCommandPalette(allGames, 'bounce', 5);
   assert.ok(results.length >= 1);
-  assert.equal(results[0].id, 'doom-1993');
+  assert.equal(results[0].id, 'bounce-tales');
 });
 
 test('getSimilarGames never includes the target game itself', () => {
-  const doom = allGames.find((g) => g.id === 'doom-1993')!;
-  const similar = getSimilarGames(allGames, doom, 4);
+  const bounce = allGames.find((g) => g.id === 'bounce-tales')!;
+  const similar = getSimilarGames(allGames, bounce, 4);
   assert.equal(similar.length, 4);
-  assert.ok(similar.every((g) => g.id !== doom.id));
+  assert.ok(similar.every((g) => g.id !== bounce.id));
 });

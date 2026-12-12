@@ -1,5 +1,5 @@
 ---
-// ControlsModal.astro - Morphic Design System Compliant (100% Design.md & Fully Responsive)
+// ControlsModal.astro - Morphic Design System Compliant (Java J2ME Controls & Core Settings)
 ---
 
 <div id="controls-modal" class="fixed inset-0 z-50 flex items-center justify-center p-3 xs:p-4 bg-[#000000]/80 backdrop-blur-xs opacity-0 pointer-events-none transition-all duration-300">
@@ -14,7 +14,7 @@
 
     <!-- Header Tabs -->
     <div class="mb-5 sm:mb-6 pr-8">
-      <span class="text-[11px] sm:text-[12px] font-medium text-[#0075ff] uppercase tracking-wider block">Emulator Configuration</span>
+      <span class="text-[11px] sm:text-[12px] font-medium text-[#0075ff] uppercase tracking-wider block">Java J2ME Configuration</span>
       <h2 class="text-[18px] sm:text-[20px] font-bold text-[#ffffff] tracking-[-0.44px] leading-[1.33] mt-1" id="config-modal-title">
         Controls & Core Settings
       </h2>
@@ -40,8 +40,8 @@
         <div class="flex items-center justify-between gap-2">
           <div>
             <h4 class="text-[13px] sm:text-[14px] font-semibold text-[#ffffff] flex items-center gap-2">
-              <span class="w-2 h-2 rounded-full bg-[#0075ff]"></span>
-              Custom Key Remapper
+              <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+              Java J2ME Nokia Key Remapper
             </h4>
             <p class="text-[11px] text-[#999999] mt-0.5">Click any key button below, then press a new key on your keyboard.</p>
           </div>
@@ -54,36 +54,8 @@
           </button>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <!-- MS-DOS Bindings -->
-          <div class="p-2.5 rounded-[8px] bg-[#212121] border border-white/10 space-y-1.5">
-            <span class="text-[10px] font-semibold text-[#0075ff] uppercase tracking-wider block mb-1">MS-DOS Core</span>
-            {[
-              { action: 'up', label: 'Move Up' },
-              { action: 'down', label: 'Move Down' },
-              { action: 'left', label: 'Move Left' },
-              { action: 'right', label: 'Move Right' },
-              { action: 'fire', label: 'Fire / Action' },
-              { action: 'use', label: 'Use / Jump' },
-              { action: 'strafe', label: 'Strafe / Alt' },
-            ].map((row) => (
-              <div class="flex items-center justify-between text-[11.5px] py-0.5">
-                <span class="text-[#cccccc]">{row.label}</span>
-                <button
-                  type="button"
-                  class="remap-key-btn min-w-[76px] px-2 py-1 rounded-[5px] bg-[#141414] hover:bg-[#333333] text-[#ffffff] font-mono text-[11px] border border-white/10 transition-colors cursor-pointer text-center"
-                  data-system="dos"
-                  data-action={row.action}
-                >
-                  ...
-                </button>
-              </div>
-            ))}
-          </div>
-
-          <!-- Java J2ME Bindings -->
-          <div class="p-2.5 rounded-[8px] bg-[#212121] border border-white/10 space-y-1.5">
-            <span class="text-[10px] font-semibold text-emerald-400 uppercase tracking-wider block mb-1">Java J2ME Nokia</span>
+        <div class="p-2.5 rounded-[8px] bg-[#212121] border border-white/10">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1.5">
             {[
               { action: 'up', label: 'D-Pad Up' },
               { action: 'down', label: 'D-Pad Down' },
@@ -123,127 +95,35 @@
         </div>
       </div>
 
-      <!-- Windows XP (Win32) Controls Guide -->
-      <div class="p-3 sm:p-3.5 rounded-[10px] bg-[#292929] border border-white/10">
-        <div class="flex items-center justify-between mb-2">
-          <h4 class="text-[13px] sm:text-[14px] font-semibold text-[#ffffff] flex items-center gap-2">
-            <span class="w-2 h-2 rounded-full bg-[#0075ff]"></span>
-            Windows XP & Win32 Game Controls
-          </h4>
-          <span class="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-[#0075ff]/20 text-[#0075ff] border border-[#0075ff]/30">Touch & PC</span>
-        </div>
-        
-        <div class="space-y-2 text-[11px] sm:text-[12px]">
-          <div class="p-2 rounded-[7px] bg-[#212121] border border-white/10">
-            <span class="font-semibold text-[#38bdf8]">3D Pinball: Space Cadet:</span>
-            <span class="text-[#999999] ml-1">
-              <span class="text-white font-medium">Z or Left Shift</span>: Left Flipper • 
-              <span class="text-white font-medium">/ or Right Shift</span>: Right Flipper • 
-              <span class="text-white font-medium">Spacebar (Hold & Release)</span>: Launch Ball Plunger • 
-              <span class="text-white font-medium">X or .</span>: Table Nudge/Tilt • 
-              <span class="text-white font-medium">F2</span>: New Game • 
-              <span class="text-white font-medium">F3</span>: Pause
-            </span>
-          </div>
-
-          <div class="p-2 rounded-[7px] bg-[#212121] border border-white/10">
-            <span class="font-semibold text-amber-400">Minesweeper XP:</span>
-            <span class="text-[#999999] ml-1">
-              <span class="text-white font-medium">Left Click</span>: Dig / Uncover tile • 
-              <span class="text-white font-medium">Right Click / 🚩 Flag Mode</span>: Plant/Remove Mine Flag • 
-              <span class="text-white font-medium">F2 / Smiley Face</span>: Instant New Game • 
-              <span class="text-white font-medium">Spacebar</span>: Chord / Uncover safe neighbors around numbered tile
-            </span>
-          </div>
-
-          <div class="p-2 rounded-[7px] bg-[#212121] border border-white/10">
-            <span class="font-semibold text-emerald-400">SkiFree XP:</span>
-            <span class="text-[#999999] ml-1">
-              <span class="text-white font-medium">Arrow Keys / D-Pad</span>: Steer Left/Right, Speed Down • 
-              <span class="text-white font-medium">Spacebar</span>: Jump over obstacles • 
-              <span class="text-white font-medium">F Key</span>: Fast / Turbo Skiing (Escape the Monster!) • 
-              <span class="text-white font-medium">F2</span>: Restart Run
-            </span>
-          </div>
-
-          <div class="p-2 rounded-[7px] bg-[#212121] border border-white/10">
-            <span class="font-semibold text-[#f43f5e]">Solitaire, FreeCell & Spider:</span>
-            <span class="text-[#999999] ml-1">
-              <span class="text-white font-medium">Left Click & Drag</span>: Move cards • 
-              <span class="text-white font-medium">Double Click</span>: Automatically send card to top foundation • 
-              <span class="text-white font-medium">Right Click</span>: Peek facedown card / context menu • 
-              <span class="text-white font-medium">Ctrl+Z</span>: Undo • 
-              <span class="text-white font-medium">F2</span>: Deal New Game
-            </span>
-          </div>
-
-          <div class="p-2 rounded-[7px] bg-[#212121] border border-white/10">
-            <span class="font-semibold text-purple-400">On-Screen Controls & Mobile Touch:</span>
-            <span class="text-[#999999] ml-1">
-              Click <span class="text-white font-medium">"🚩 Flag Mode"</span> to toggle right-click mode so touching any tile plants a flag. Click <span class="text-white font-medium">"🎮 Gamepad"</span> to open on-screen D-Pad and action buttons, and <span class="text-white font-medium">"⌨️ Keyboard"</span> for typing!
-            </span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Game-specific DOS Controls Guide -->
-      <div class="p-3 sm:p-3.5 rounded-[10px] bg-[#292929] border border-white/10">
-        <h4 class="text-[13px] sm:text-[14px] font-semibold text-[#ffffff] mb-2">
-          MS-DOS Game-Specific Controls
-        </h4>
-        <div class="space-y-2 text-[11px] sm:text-[12px]">
-          <div class="p-2 rounded-[7px] bg-[#212121] border border-white/10">
-            <span class="font-semibold text-[#0075ff]">DOOM & Wolfenstein 3D:</span>
-            <span class="text-[#999999] ml-1">Arrows / WASD to move • <span class="text-white">Ctrl / Fire button</span>: Shoot • <span class="text-white">Space</span>: Open Doors • <span class="text-white">Alt</span>: Strafe • <span class="text-white">1-5</span>: Weapons • <span class="text-white">Y</span>: Confirm</span>
-          </div>
-          <div class="p-2 rounded-[7px] bg-[#212121] border border-white/10">
-            <span class="font-semibold text-[#22c55e]">Prince of Persia & Platformers:</span>
-            <span class="text-[#999999] ml-1">Arrows to run • <span class="text-white">↑ / Space</span>: Jump/Climb • <span class="text-white">Shift / Ctrl</span>: Sword Strike/Slow Walk • <span class="text-white">↓</span>: Crouch • <span class="text-white">Enter</span>: Select</span>
-          </div>
-          <div class="p-2 rounded-[7px] bg-[#212121] border border-white/10">
-            <span class="font-semibold text-[#eab308]">Oregon Trail & Menu Games:</span>
-            <span class="text-[#999999] ml-1"><span class="text-white">1, 2, 3, 4, 5</span>: Choose Menu Option • <span class="text-white">Enter</span>: Confirm Selection • <span class="text-white">Space</span>: Next Page / Continue</span>
-          </div>
-          <div class="p-2 rounded-[7px] bg-[#212121] border border-white/10">
-            <span class="font-semibold text-[#38bdf8]">SimCity, Settlers II & Strategy:</span>
-            <span class="text-[#999999] ml-1"><span class="text-white">Mouse Cursor</span>: Click to zone, build, and issue orders • <span class="text-white">Arrows</span>: Pan map • <span class="text-white">Mouse Aim</span>: Lock for FPS</span>
-          </div>
-          <div class="p-2 rounded-[7px] bg-[#212121] border border-white/10">
-            <span class="font-semibold text-[#f43f5e]">Soft Keyboard & Game Controls:</span>
-            <span class="text-[#999999] ml-1">Click <span class="text-white font-semibold">"Keyboard"</span> in the toolbar or in the JS-DOS sidebar to toggle the on-screen virtual keyboard for full text and key input!</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- General Keypad & Gamepad -->
+      <!-- General Emulation Speed & Shortcuts -->
       <div class="p-3 sm:p-3.5 rounded-[10px] bg-[#292929] border border-white/10">
         <h4 class="text-[13px] sm:text-[14px] font-semibold text-[#ffffff] mb-2.5">
-          General Emulation Speed & Shortcuts
+          Emulation Speed & Shortcuts
         </h4>
         <div class="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-3 gap-2 text-[12px]">
           <div class="p-2 rounded-[7px] bg-[#212121] border border-white/10 flex items-center justify-between">
             <span class="text-[#999999]">Slow Down Speed</span>
-            <span class="font-medium text-[#ffffff] bg-[#000000] px-2 py-0.5 rounded-[7px] border border-white/10">[ or Ctrl+F11</span>
+            <span class="font-medium text-[#ffffff] bg-[#000000] px-2 py-0.5 rounded-[7px] border border-white/10">[ Key</span>
           </div>
           <div class="p-2 rounded-[7px] bg-[#212121] border border-white/10 flex items-center justify-between">
             <span class="text-[#999999]">Speed Up / Boost</span>
-            <span class="font-medium text-[#ffffff] bg-[#000000] px-2 py-0.5 rounded-[7px] border border-white/10">] or Ctrl+F12</span>
+            <span class="font-medium text-[#ffffff] bg-[#000000] px-2 py-0.5 rounded-[7px] border border-white/10">] Key</span>
           </div>
           <div class="p-2 rounded-[7px] bg-[#212121] border border-white/10 flex items-center justify-between">
-            <span class="text-[#999999]">Reset Normal Speed</span>
+            <span class="text-[#999999]">Normal Speed</span>
             <span class="font-medium text-[#ffffff] bg-[#000000] px-2 py-0.5 rounded-[7px] border border-white/10">\ Key</span>
           </div>
           <div class="p-2 rounded-[7px] bg-[#212121] border border-white/10 flex items-center justify-between">
-            <span class="text-[#999999]">Mouse Lock (FPS)</span>
-            <span class="font-medium text-[#ffffff] bg-[#000000] px-2 py-0.5 rounded-[7px] border border-white/10">Mouse Aim</span>
-          </div>
-          <div class="p-2 rounded-[7px] bg-[#212121] border border-white/10 flex items-center justify-between">
             <span class="text-[#999999]">Quick Save</span>
-            <span class="font-medium text-[#ffffff] bg-[#000000] px-2 py-0.5 rounded-[7px] border border-white/10">F6 / Save icon</span>
+            <span class="font-medium text-[#ffffff] bg-[#000000] px-2 py-0.5 rounded-[7px] border border-white/10">Save Icon</span>
           </div>
           <div class="p-2 rounded-[7px] bg-[#212121] border border-white/10 flex items-center justify-between">
             <span class="text-[#999999]">Quick Load</span>
-            <span class="font-medium text-[#ffffff] bg-[#000000] px-2 py-0.5 rounded-[7px] border border-white/10">F7 / Load icon</span>
+            <span class="font-medium text-[#ffffff] bg-[#000000] px-2 py-0.5 rounded-[7px] border border-white/10">Load Icon</span>
+          </div>
+          <div class="p-2 rounded-[7px] bg-[#212121] border border-white/10 flex items-center justify-between">
+            <span class="text-[#999999]">Quick Search</span>
+            <span class="font-medium text-[#ffffff] bg-[#000000] px-2 py-0.5 rounded-[7px] border border-white/10">Ctrl+K</span>
           </div>
         </div>
       </div>
@@ -254,7 +134,7 @@
           Java (J2ME) Mobile Keypad & Controls
         </h4>
         <p class="text-[12px] text-[#999999] leading-[1.4]">
-          Use your PC keyboard: <span class="text-[#ffffff] font-medium">Arrow keys / WASD</span> for direction pad, <span class="text-[#ffffff] font-medium">Enter / Space / Numpad 5</span> for Fire / Action, <span class="text-[#ffffff] font-medium">Q (LSK)</span> and <span class="text-[#ffffff] font-medium">E (RSK)</span> for Left/Right Soft Keys, and <span class="text-[#ffffff] font-medium">0–9, *, #</span> for the keypad. You can also touch or click any button directly on the authentic Nokia phone chassis!
+          Use your PC keyboard: <span class="text-[#ffffff] font-medium">Arrow keys / WASD</span> for direction pad, <span class="text-[#ffffff] font-medium">Enter / Space / Numpad 5</span> for Fire / Action, <span class="text-[#ffffff] font-medium">Q (LSK)</span> and <span class="text-[#ffffff] font-medium">E (RSK)</span> for Left/Right Soft Keys, and <span class="text-[#ffffff] font-medium">0–9, *, #</span> for the numeric keypad. You can also touch or click any button directly on the Nokia phone chassis.
         </p>
       </div>
     </div>
@@ -292,14 +172,14 @@
         <div class="flex items-center justify-between">
           <div>
             <h4 class="text-[13px] sm:text-[14px] font-semibold text-[#ffffff]">Saved Game Slots</h4>
-            <p class="text-[11px] text-[#999999]">Snapshots created via Quick Save (F6 / Save button) appear here.</p>
+            <p class="text-[11px] text-[#999999]">Snapshots created via Quick Save appear here.</p>
           </div>
           <span id="save-slots-count" class="text-[11px] font-mono px-2 py-0.5 rounded bg-[#212121] text-[#0075ff] border border-white/10">0 slots</span>
         </div>
 
         <div id="save-slots-list" class="space-y-2 max-h-56 overflow-y-auto pr-1">
           <div class="p-4 rounded-[8px] bg-[#212121] border border-white/5 text-center text-[12px] text-[#737373]">
-            No save states captured yet. Launch a game and click Save (F6) to create your first slot.
+            No save states captured yet. Launch a game and click Save to create your first slot.
           </div>
         </div>
       </div>

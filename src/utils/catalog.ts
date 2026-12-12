@@ -97,18 +97,21 @@ export function searchCommandPalette(
 ): GameItem[] {
   const trimmed = query.trim().toLowerCase();
   if (!trimmed) {
-    // Return diverse featured highlights when empty
-    const featured = games.filter((g) => g.featured && !g.requiresRom);
+    // Return top local & featured Java highlights when query is empty
+    const localFeatured = games.filter(
+      (g) => !g.requiresRom && g.romUrl && g.romUrl.startsWith('/games/')
+    );
+    const restFeatured = games.filter((g) => g.featured && !g.requiresRom);
     const seen = new Set<string>();
     const pick: GameItem[] = [];
-    for (const sys of ['dos', 'winxp', 'java', 'win95', 'ps1']) {
-      for (const g of featured) {
-        if (g.system === sys && !seen.has(g.id) && pick.length < limit) {
+    for (const pool of [localFeatured, restFeatured, games]) {
+      for (const g of pool) {
+        if (!seen.has(g.id) && pick.length < limit) {
           seen.add(g.id);
           pick.push(g);
-          if (pick.filter((p) => p.system === sys).length >= 3) break;
         }
       }
+      if (pick.length >= limit) break;
     }
     return pick.slice(0, limit);
   }
@@ -164,7 +167,6 @@ export interface HomepageCuration {
   topPopular: GameItem[];
   newOnSite: GameItem[];
   javaSpotlight: GameItem[];
-  winxpSpotlight: GameItem[];
 }
 
 export function getHomepageCuration(games: readonly GameItem[]): HomepageCuration {
@@ -193,32 +195,33 @@ export function getHomepageCuration(games: readonly GameItem[]): HomepageCuratio
 
   const usedPrimary = new Set<string>();
 
-  // Cross-system curated popular classics
+  // Top popular Java (J2ME) classics
   const topPopular = pickByIds(
-    ['doom-1993', 'pinball-xp', 'prince-of-persia', 'wolfenstein-3d'],
+    ['bounce-tales', 'hero-of-sparta', 'super-mario-bros-deluxe-j2me', 'mario-kart-mobile-j2me'],
     games.filter((g) => !g.requiresRom),
     usedPrimary,
     4
   );
 
-  // Guaranteed non-overlapping "New & Verified" showcase with verified local covers
+  // Non-overlapping "New & Verified" Java titles
   const newOnSite = pickByIds(
-    ['pacman-dos', 'skifree-xp', 'solitaire-xp', 'minesweeper-xp'],
+    ['assassins-creed-brotherhood-j2me', 'modern-combat-4-zero-hour-j2me', 'spiderman-toxic-city', 'castle-of-magic-j2me'],
     games.filter((g) => !g.requiresRom),
     usedPrimary,
     4
   );
 
-  const javaPool = games.filter((g) => g.system === 'java');
-  const javaSpotlight = javaPool.slice(0, 4);
-
-  const winxpPool = games.filter((g) => g.system === 'winxp');
-  const winxpSpotlight = winxpPool.slice(0, 4);
+  // Classic Nokia J2ME Spotlight
+  const javaSpotlight = pickByIds(
+    ['space-impact', 'diamond-rush', 'doom-rpg', 'sachins-gully-cricket'],
+    games,
+    new Set(usedPrimary),
+    4
+  );
 
   return {
     topPopular,
     newOnSite,
     javaSpotlight,
-    winxpSpotlight,
   };
 }

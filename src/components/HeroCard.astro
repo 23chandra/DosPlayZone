@@ -9,11 +9,11 @@ interface Props {
 }
 
 const {
-  titleLine1 = "DOOM (1993)",
-  titleLine2 = "The Hellgate On Phobos",
-  system = "MS-DOS Core",
-  description = "You stepped into the Phobos research anomaly where teleportation experiments went catastrophically wrong. Blast through demonic legions in 320x200 pixel glory.",
-  coverImage = "/images/covers/doom-1993.jpg"
+  titleLine1 = "Bounce Tales",
+  titleLine2 = "Classic Nokia Mobile Adventure",
+  system = "Java (J2ME) Core",
+  description = "Guide the iconic red ball through vibrant hills, speed pads, and tricky traps in the beloved Nokia J2ME platformer — running natively in your browser with tactile keypad controls.",
+  coverImage = "/images/covers/java/bounce-tales.jpg"
 } = Astro.props;
 ---
 
@@ -40,7 +40,7 @@ const {
           Live
         </span>
         <span class="text-[11px] sm:text-[12px] text-[#999999] font-normal tracking-[-0.1px] hidden xs:inline">
-          WebAssembly JIT
+          Nokia MIDP 2.0 Runtime
         </span>
       </div>
 
@@ -69,14 +69,14 @@ const {
         <!-- Quick Switcher Tabs -->
         <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1 w-full sm:w-auto">
           <span class="text-[11px] sm:text-[12px] text-[#737373] mr-1 shrink-0">Featured:</span>
-          <button type="button" class="hero-switch-btn px-2.5 sm:px-3 py-1.5 rounded-[7px] bg-[#292929] text-[#ffffff] text-[11px] sm:text-[12px] font-medium border border-white/10 transition-colors cursor-pointer shrink-0 whitespace-nowrap" data-game="doom">
-            DOS: DOOM
+          <button type="button" class="hero-switch-btn px-2.5 sm:px-3 py-1.5 rounded-[7px] bg-[#292929] text-[#ffffff] text-[11px] sm:text-[12px] font-medium border border-white/10 transition-colors cursor-pointer shrink-0 whitespace-nowrap" data-game="bounce">
+            Bounce Tales
           </button>
-          <button type="button" class="hero-switch-btn px-2.5 sm:px-3 py-1.5 rounded-[7px] bg-transparent text-[#999999] hover:text-[#ffffff] text-[11px] sm:text-[12px] font-medium border border-transparent hover:border-white/10 transition-colors cursor-pointer shrink-0 whitespace-nowrap" data-game="pinball">
-            WinXP: 3D Pinball
+          <button type="button" class="hero-switch-btn px-2.5 sm:px-3 py-1.5 rounded-[7px] bg-transparent text-[#999999] hover:text-[#ffffff] text-[11px] sm:text-[12px] font-medium border border-transparent hover:border-white/10 transition-colors cursor-pointer shrink-0 whitespace-nowrap" data-game="assassin">
+            Assassin's Creed
           </button>
-          <button type="button" class="hero-switch-btn px-2.5 sm:px-3 py-1.5 rounded-[7px] bg-transparent text-[#999999] hover:text-[#ffffff] text-[11px] sm:text-[12px] font-medium border border-transparent hover:border-white/10 transition-colors cursor-pointer shrink-0 whitespace-nowrap" data-game="win95">
-            Win 95 VM
+          <button type="button" class="hero-switch-btn px-2.5 sm:px-3 py-1.5 rounded-[7px] bg-transparent text-[#999999] hover:text-[#ffffff] text-[11px] sm:text-[12px] font-medium border border-transparent hover:border-white/10 transition-colors cursor-pointer shrink-0 whitespace-nowrap" data-game="cricket">
+            Sachin's Cricket
           </button>
         </div>
 
@@ -84,7 +84,7 @@ const {
         <div class="flex items-center gap-2 sm:gap-2.5 w-full sm:w-auto">
           <a
             id="hero-details-link"
-            href="/game/doom-1993"
+            href="/game/bounce-tales"
             class="bg-[#292929] hover:bg-[#333333] text-[#ffffff] text-[13px] sm:text-[14px] font-medium rounded-[7px] px-3 sm:px-3.5 py-2 border border-white/10 transition-colors flex items-center justify-center gap-1.5 shrink-0"
             title="View game details & controls"
           >
@@ -108,9 +108,9 @@ const {
             type="button"
             id="hero-play-btn"
             class="flex-1 sm:flex-initial bg-[#0075ff] hover:brightness-110 text-[#ffffff] text-[13px] sm:text-[14px] font-medium rounded-[7px] px-4 py-2 transition-all flex items-center justify-center gap-2 cursor-pointer"
-            data-game-id="doom-1993"
-            data-game-title="DOOM (1993)"
-            data-system="dos"
+            data-game-id="bounce-tales"
+            data-game-title="Bounce Tales (Nokia)"
+            data-system="java"
           >
             <svg class="w-4.5 h-4.5 fill-current shrink-0" viewBox="0 0 24 24">
               <path d="M8 5v14l11-7z"/>

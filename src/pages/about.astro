@@ -8,35 +8,35 @@ import ControlsModal from '../components/ControlsModal.astro';
 import ToastNotification from '../components/ToastNotification.astro';
 import allGames from '../data/index';
 
-// System Architecture Details
+// Java J2ME Core Architecture Details
 const architectures = [
   {
-    name: 'PlayStation 1 (PSX)',
-    engine: 'Rust / C++ WebAssembly Core',
-    specs: 'MIPS R3000A (33.8 MHz) • WebGL 3D Rasterizer • 24-Channel SPU',
-    description: 'Hardware-accurate Sony PlayStation emulation executing geometry transformations and CD-ROM sector streaming directly in your browser with dual-analog gamepad support.',
-    icon: `<svg class="w-6 h-6 text-[#0075ff]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 6H9M6 9h12a3 3 0 013 3v4a3 3 0 01-3 3H6a3 3 0 01-3-3v-4a3 3 0 013-3zm0 4h.01M9 13h.01M15 13h.01M18 13h.01"/></svg>`
-  },
-  {
-    name: 'MS-DOS Pure Engine',
-    engine: 'DOSBox Pure WASM Virtualizer',
-    specs: 'x86 Dynamic Recompiler • Sound Blaster 16 • AdLib OPL3 Synth',
-    description: 'Complete IBM PC compatible runtime booting 16-bit real mode and 32-bit protected mode DOS executables with automatic memory allocation and virtual drive mounting.',
-    icon: `<svg class="w-6 h-6 text-[#0075ff]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>`
-  },
-  {
-    name: 'Java (J2ME) Mobile Virtualizer',
-    engine: 'MIDP 2.0 / CLDC 1.1 Bytecode Interpreter',
-    specs: 'Nokia 3310 / N73 Profile • Web Audio Synthesizer • Keypad Click Tone',
-    description: 'Brings pre-smartphone mobile gaming back to life with a tactile virtual Nokia keypad, low-latency audio synthesizers, and portrait mobile canvas scaling.',
+    name: 'Java (J2ME) Bytecode Runtime',
+    engine: 'MIDP 2.0 / CLDC 1.1 Interpreter',
+    specs: 'JSR-75 • JSR-135 Media • Nokia UI API • M3G 3D Support',
+    description: 'Executes authentic mobile JAR and JAD archives natively inside your browser without Java plugins, supporting classic Gameloft, EA Mobile, and Nokia Series 40/60 releases.',
     icon: `<svg class="w-6 h-6 text-[#0075ff]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>`
   },
   {
-    name: 'Windows 95 & XP Live Machines',
-    engine: 'v86 x86 Hardware PC Virtualizer',
-    specs: 'SeaBIOS • 128MB WASM Memory • Real IDE Disk Virtualization',
-    description: 'True hardware-level virtual machines booting original Windows operating systems with Start Menu, 3D Pinball, Paint, and retro Win32 executable compatibility.',
-    icon: `<svg class="w-6 h-6 text-[#0075ff]" fill="currentColor" viewBox="0 0 24 24"><path d="M3 4.5l7-1v7.5H3V4.5zm8.5-1.2l9.5-1.3v8.8h-9.5V3.3zM3 13h7v7.5l-7-1V13zm8.5 0h9.5v8.8l-9.5-1.3V13z"/></svg>`
+    name: 'Authentic Nokia 240×320 Chassis',
+    engine: 'Responsive Touch & Keyboard Engine',
+    specs: 'Portrait Canvas • D-Pad • LSK/RSK • Full 0–9, *, # Keypad',
+    description: 'Combines an authentic Nokia keypad layout with remappable PC keyboard controls and touch-friendly buttons for seamless gameplay on both desktop and mobile devices.',
+    icon: `<svg class="w-6 h-6 text-[#0075ff]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>`
+  },
+  {
+    name: 'Web Audio MIDI & AMR Synth',
+    engine: 'Low-Latency Sound Pipeline',
+    specs: 'Polyphonic MIDI • AMR Voice • Nokia Key Tone Feedback',
+    description: 'Synthesizes classic feature-phone chiptunes, polyphonic ringtones, and sound effects directly via Web Audio with live volume and mute controls.',
+    icon: `<svg class="w-6 h-6 text-[#0075ff]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/></svg>`
+  },
+  {
+    name: 'IndexedDB Record Store & Saves',
+    engine: 'Persistent Offline Storage',
+    specs: 'RMS Persistence • Snapshot Slots • Portable ZIP Backup',
+    description: 'Preserves your Java RMS progress, high scores, favorites, and custom keybindings locally in your browser with one-click ZIP export and import.',
+    icon: `<svg class="w-6 h-6 text-[#0075ff]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/></svg>`
   }
 ];
 
@@ -45,25 +45,25 @@ const pillars = [
   {
     title: '100% Client-Side Privacy',
     badge: 'Zero Telemetry',
-    description: 'All games and uploaded ROMs execute entirely within your browser memory thread. No personal gameplay data or backup files are ever sent to remote servers.',
+    description: 'All Java games and uploaded .JAR files execute entirely inside your browser. No personal gameplay data or local files are ever sent to remote servers.',
     icon: `<svg class="w-5 h-5 text-[#0075ff]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>`
   },
   {
     title: 'Zero Plugins or Installers',
-    badge: 'WebAssembly Native',
-    description: 'Powered by modern WebAssembly and Web Audio standards. No Java plugins, Flash extensions, or binary installations required on any operating system.',
+    badge: 'Browser Native',
+    description: 'Powered by modern JavaScript, Canvas, and Web Audio standards. No desktop Java runtime, extensions, or installers required on any device.',
     icon: `<svg class="w-5 h-5 text-[#0075ff]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>`
   },
   {
-    title: 'Universal Controller Ready',
-    badge: 'Gamepad API',
-    description: 'Seamlessly recognizes USB and Bluetooth controllers (Xbox, PlayStation, 8BitDo) alongside fully remappable keyboard controls with zero input lag.',
+    title: 'Keyboard, Touch & Gamepad',
+    badge: 'Flexible Input',
+    description: 'Play with the on-screen Nokia keypad on phones, fully remappable keyboard bindings on desktop, or connect a USB/Bluetooth controller.',
     icon: `<svg class="w-5 h-5 text-[#0075ff]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 4a2 2 0 114 0v1a1 1 0 001 1h3a1 1 0 011 1v3a1 1 0 01-1 1h-1a2 2 0 100 4h1a1 1 0 011 1v3a1 1 0 01-1 1h-3a1 1 0 01-1-1v-1a2 2 0 10-4 0v1a1 1 0 01-1 1H7a1 1 0 01-1-1v-3a1 1 0 00-1-1H4a2 2 0 110-4h1a1 1 0 001-1V7a1 1 0 011-1h3a1 1 0 001-1V4z"/></svg>`
   },
   {
-    title: 'IndexedDB Memory Cards',
+    title: 'IndexedDB Save Backup',
     badge: 'Offline Saves',
-    description: 'Save states and virtual memory card snapshots persist safely inside your browser IndexedDB storage and can be exported as a zip archive at any time.',
+    description: 'Favorites, recent history, custom keymaps, and save snapshots persist in your browser storage and can be exported as a portable ZIP archive anytime.',
     icon: `<svg class="w-5 h-5 text-[#0075ff]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/></svg>`
   }
 ];
@@ -71,25 +71,25 @@ const pillars = [
 // FAQs
 const faqs = [
   {
-    q: 'How does in-browser emulation work without lag?',
-    a: 'DOSPLAYZONE compiles battle-tested C, C++, and Rust emulation cores directly into high-performance WebAssembly (WASM). WebAssembly runs near native CPU speeds inside modern browser sandboxes, utilizing WebGL hardware shaders and the low-latency Web Audio API.'
+    q: 'How do Java (J2ME) games run directly inside my browser?',
+    a: 'DOSPLAYZONE runs a full MIDP 2.0 / CLDC 1.1 Java Micro Edition virtual machine in your browser tab, rendering 240×320 mobile graphics onto an HTML5 canvas with Web Audio MIDI/AMR sound synthesis.'
   },
   {
-    q: 'Can I play my own custom game backups and ROM files?',
-    a: 'Yes. Use the "Upload Custom ROM" button anywhere on the platform or drag and drop any supported format (.iso, .bin, .cue, .zip, .exe, .jar, .img). The emulator detects the system architecture automatically and boots it locally.'
+    q: 'Can I upload and play my own .JAR or .JAD game files?',
+    a: 'Yes. Click "Upload JAR" anywhere on the site or drag and drop any .jar or .jad file. The file stays strictly on your device and boots immediately inside the Nokia virtual console.'
   },
   {
-    q: 'Are my save files and memory cards kept safe?',
-    a: 'All game progression, save states, and PS1 memory card snapshots are stored inside your browser IndexedDB storage. You can backup or restore all your saves via the Controls & Settings panel.'
+    q: 'Are my saves, favorites, and keybindings kept safe?',
+    a: 'All favorites, recently played games, custom keybindings, and save snapshots are stored locally in your browser IndexedDB and localStorage. You can export or restore everything as a .zip backup in Controls & Settings.'
   },
   {
-    q: 'What is the Morphic Design System?',
-    a: 'Morphic is our strict achromatic design language inspired by modern developer platforms like Linear and Vercel. It prioritizes pure black #000000 canvas, refined gray surfaces (#212121 / #292929), high-contrast typography, and a single electric blue (#0075ff) accent without ads or distractions.'
+    q: 'Can I play on both mobile phones and desktop PCs?',
+    a: 'Yes. Mobile visitors get an adaptive tactile Nokia keypad with D-Pad, LSK/RSK, and 0–9 keys, while desktop players can use Arrow keys, WASD, Enter/Space, Q/E soft keys, and custom remapped controls.'
   }
 ];
 ---
 
-<Layout title="About Us — DOSPLAYZONE In-Browser Retro Console">
+<Layout title="About Us — DOSPLAYZONE In-Browser Java (J2ME) Console">
 	<!-- Left Navigation Sidebar & Mobile Drawer (About Active) -->
 	<Sidebar activePage="about" />
 
@@ -115,10 +115,10 @@ const faqs = [
 							About DOSPLAYZONE
 						</h1>
 						<span class="text-[26px] xs:text-[34px] sm:text-[44px] md:text-[52px] font-bold text-[#999999] tracking-[-1px] xs:tracking-[-1.8px] sm:tracking-[-2.6px] md:tracking-[-3.2px] leading-[1.15] block">
-							Preserving Retro Gaming in WebAssembly
+							Preserving Classic Java (J2ME) Mobile Gaming
 						</span>
 						<p class="text-[13px] sm:text-[14px] text-[#999999] leading-[1.5] tracking-[-0.14px] mt-2 font-normal max-w-2xl">
-							An open web initiative dedicated to video game historical preservation. Run classic PlayStation, MS-DOS, Java J2ME, and vintage Windows operating systems directly in your browser with zero installations.
+							An open web console dedicated to preserving classic Java (J2ME) and Nokia mobile games. Play {allGames.length}+ curated .JAR titles directly in your browser with zero installations.
 						</p>
 					</div>
 
@@ -130,7 +130,7 @@ const faqs = [
 						<svg class="w-4 h-4 fill-current" viewBox="0 0 24 24">
 							<path d="M4 4h7v7H4V4zm0 9h7v7H4v-7zm9-9h7v7h-7V4zm0 9h7v7h-7v-7z"/>
 						</svg>
-						<span>Open Game Library</span>
+						<span>Open Java Library</span>
 					</a>
 				</div>
 			</section>
@@ -138,20 +138,20 @@ const faqs = [
 			<!-- SECTION 1: KEY PLATFORM METRICS -->
 			<section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
 				<div class="bg-[#212121] border border-white/10 rounded-[10px] p-4 text-center sm:text-left">
-					<span class="text-[24px] sm:text-[32px] font-bold text-[#ffffff] tracking-tight block">5 Cores</span>
-					<span class="text-[12px] text-[#999999] mt-0.5 block font-normal">PS1, DOS, Java, Win95, WinXP</span>
+					<span class="text-[24px] sm:text-[32px] font-bold text-[#ffffff] tracking-tight block">{allGames.length}+</span>
+					<span class="text-[12px] text-[#999999] mt-0.5 block font-normal">Playable Java (J2ME) titles</span>
 				</div>
 				<div class="bg-[#212121] border border-white/10 rounded-[10px] p-4 text-center sm:text-left">
 					<span class="text-[24px] sm:text-[32px] font-bold text-[#0075ff] tracking-tight block">100% Client-Side</span>
-					<span class="text-[12px] text-[#999999] mt-0.5 block font-normal">Zero ROM files sent to servers</span>
+					<span class="text-[12px] text-[#999999] mt-0.5 block font-normal">Zero JAR files sent to servers</span>
 				</div>
 				<div class="bg-[#212121] border border-white/10 rounded-[10px] p-4 text-center sm:text-left">
 					<span class="text-[24px] sm:text-[32px] font-bold text-[#22c55e] tracking-tight block">0s Setup</span>
-					<span class="text-[12px] text-[#999999] mt-0.5 block font-normal">Instant WebAssembly boot</span>
+					<span class="text-[12px] text-[#999999] mt-0.5 block font-normal">Instant Nokia MIDP 2.0 boot</span>
 				</div>
 				<div class="bg-[#212121] border border-white/10 rounded-[10px] p-4 text-center sm:text-left">
 					<span class="text-[24px] sm:text-[32px] font-bold text-[#ffffff] tracking-tight block">IndexedDB</span>
-					<span class="text-[12px] text-[#999999] mt-0.5 block font-normal">Persistent memory cards & saves</span>
+					<span class="text-[12px] text-[#999999] mt-0.5 block font-normal">Persistent saves &amp; ZIP backup</span>
 				</div>
 			</section>
 
@@ -161,30 +161,30 @@ const faqs = [
 					<span class="px-2.5 py-0.5 rounded-[100px] bg-[#0075ff]/20 text-[10px] font-semibold text-[#0075ff] uppercase tracking-wider">
 						Our Philosophy
 					</span>
-					<span class="text-[12px] text-[#737373]">Digital Heritage & Access</span>
+					<span class="text-[12px] text-[#737373]">Mobile Gaming Heritage</span>
 				</div>
 
 				<h2 class="text-[22px] xs:text-[26px] sm:text-[30px] font-bold text-[#ffffff] tracking-tight leading-[1.2]">
-					Why We Built DOSPLAYZONE
+					Keeping the Golden Era of Java Mobile Games Alive
 				</h2>
 
 				<p class="text-[13px] sm:text-[14px] text-[#999999] leading-[1.7] max-w-4xl font-normal">
-					Classic video games and vintage operating systems represent profound technological and artistic milestones. Yet as hardware decays, optical discs degrade, and proprietary digital storefronts go offline, vast portions of gaming history are at risk of vanishing.
+					Before modern app stores, millions of players discovered unforgettable adventures on Nokia, Sony Ericsson, and Motorola feature phones—from Bounce Tales and Diamond Rush to Gameloft epics and classic mobile cricket titles.
 				</p>
 
 				<p class="text-[13px] sm:text-[14px] text-[#999999] leading-[1.7] max-w-4xl font-normal">
-					<strong>DOSPLAYZONE</strong> bridges this gap by harnessing modern standards—specifically WebAssembly, WebGL, Web Audio, and the Gamepad API—to bring full retro hardware stacks directly to your browser. No sketchy binary executables, no invasive adware, and no paywalls. Just pure, uncompromised emulation engineered with privacy and accessibility as first principles.
+					<strong>DOSPLAYZONE</strong> brings that entire Java (J2ME) archive straight into any modern browser. With an authentic Nokia 240×320 keypad, custom keyboard remapping, CRT shaders, and local save support, you can jump straight into your favorite .JAR games with zero installs.
 				</p>
 			</section>
 
-			<!-- SECTION 3: UNDER THE HOOD: EMULATION ENGINES -->
+			<!-- SECTION 3: UNDER THE HOOD: JAVA J2ME ENGINE -->
 			<section class="space-y-4">
 				<div class="pb-3 border-b border-white/10">
 					<h2 class="text-[20px] xs:text-[24px] sm:text-[28px] font-bold text-[#ffffff] tracking-tight leading-[1.2]">
-						Under the Hood: Virtual Architectures
+						Under the Hood: Java J2ME Architecture
 					</h2>
 					<p class="text-[13px] text-[#999999] mt-1 font-normal">
-						Detailed breakdown of the WebAssembly virtual machine cores powering DosPlayZone
+						How our browser-native Nokia MIDP 2.0 virtual console runs classic .JAR titles
 					</p>
 				</div>
 
@@ -215,7 +215,7 @@ const faqs = [
 							</div>
 
 							<div class="mt-4 pt-3 border-t border-white/10 flex items-center justify-between text-[11px] text-[#737373]">
-								<span>Hardware Verified</span>
+								<span>J2ME Core Verified</span>
 								<span class="text-[#22c55e] font-medium flex items-center gap-1">
 									<span class="w-1.5 h-1.5 rounded-full bg-[#22c55e]"></span>
 									Operational
@@ -233,7 +233,7 @@ const faqs = [
 						Core Engineering Principles
 					</h2>
 					<p class="text-[13px] text-[#999999] mt-1 font-normal">
-						Built for speed, user security, and archival authenticity
+						Built for speed, user privacy, and authentic mobile nostalgia
 					</p>
 				</div>
 
@@ -270,7 +270,7 @@ const faqs = [
 						Frequently Asked Questions
 					</h2>
 					<p class="text-[13px] text-[#999999] mt-1 font-normal">
-						Common questions about legality, compatibility, and saves
+						Common questions about Java J2ME compatibility, custom JARs, and saves
 					</p>
 				</div>
 
@@ -296,10 +296,10 @@ const faqs = [
 						Start Playing
 					</span>
 					<h2 class="text-[24px] xs:text-[30px] sm:text-[36px] font-bold text-[#ffffff] tracking-[-1px] leading-[1.15]">
-						Rediscover Retro Classics in Full Glory
+						Rediscover Classic Java Mobile Games
 					</h2>
 					<p class="text-[13px] sm:text-[14px] text-[#999999] leading-[1.6]">
-						Explore all {allGames.length} curated classics across MS-DOS, Windows XP, Java J2ME, Windows 95, and PlayStation 1, or drop your own backup ROMs.
+						Explore all {allGames.length} curated Java (J2ME) titles, or drop your own .JAR / .JAD archive to play right away.
 					</p>
 
 					<div class="pt-3 flex flex-col sm:flex-row items-center justify-center gap-3">
@@ -310,7 +310,7 @@ const faqs = [
 							<svg class="w-4 h-4 fill-current" viewBox="0 0 24 24">
 								<path d="M4 4h7v7H4V4zm0 9h7v7H4v-7zm9-9h7v7h-7V4zm0 9h7v7h-7v-7z"/>
 							</svg>
-							<span>Explore Game Library</span>
+							<span>Explore Java Library</span>
 						</a>
 
 						<a 

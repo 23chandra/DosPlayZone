@@ -23,44 +23,16 @@ interface Props {
 const { game } = Astro.props;
 const similarGames = getSimilarGames(allGames, game, 4);
 
-const controlsBySystem: Record<string, { keys: string; action: string }[]> = {
-  dos: [
-    { keys: 'Arrow Keys / WASD', action: 'Move & Navigate Menus' },
-    { keys: 'Left Ctrl / Space', action: 'Fire / Jump / Use / Interact' },
-    { keys: 'Left Alt / Shift', action: 'Strafe / Sprint' },
-    { keys: 'Enter / Esc', action: 'Confirm / Pause Menu' },
-  ],
-  winxp: [
-    { keys: 'Mouse Left / Right', action: 'Full Win32 Desktop & Game Pointer' },
-    { keys: 'Z / / (Slash)', action: 'Left & Right Pinball Flippers' },
-    { keys: 'Space / Enter', action: 'Launch Plunger / Start Game' },
-    { keys: 'Arrow Keys', action: 'Steer / Navigate Slopes & Menus' },
-  ],
-  java: [
-    { keys: 'Arrow Keys / 2,4,6,8', action: 'Nokia D-Pad Navigation' },
-    { keys: 'Enter / Key 5', action: 'Center Fire / Select' },
-    { keys: 'Q / E (or Touch Pad)', action: 'Left Soft Key / Right Soft Key' },
-    { keys: 'Num Keys 0–9, *, #', action: 'Full T9 Mobile Keypad' },
-  ],
-  ps1: [
-    { keys: 'Arrow Keys / Gamepad', action: 'PSX D-Pad / Analog' },
-    { keys: 'Z / X / A / S', action: 'Cross / Circle / Square / Triangle' },
-    { keys: 'Q / E / Enter', action: 'L1 / R1 / Start' },
-    { keys: 'USB / Bluetooth Pad', action: 'Automatic Plug-and-Play Mapping' },
-  ],
-  win95: [
-    { keys: 'Mouse + Keyboard', action: 'Native x86 Desktop Control' },
-    { keys: 'Z / / / Space', action: 'Pinball Flippers & Plunger' },
-    { keys: 'Click Canvas', action: 'Capture Mouse Pointer' },
-    { keys: 'Esc', action: 'Release Pointer / Menu' },
-  ],
-};
-
-const systemControls = controlsBySystem[game.system] || controlsBySystem.dos;
+const systemControls = [
+  { keys: 'Arrow Keys / WASD', action: 'Nokia D-Pad Navigation' },
+  { keys: 'Enter / Space / Key 5', action: 'Center Fire / Select' },
+  { keys: 'Q / E (or Touch Pad)', action: 'Left Soft Key / Right Soft Key' },
+  { keys: 'Num Keys 0–9, *, #', action: 'Full T9 Mobile Keypad' },
+];
 ---
 
 <Layout
-  title={`${game.title} (${game.year}) — Play on DOSPLAYZONE`}
+  title={`${game.title} (${game.year}) — Play Java (J2ME) on DOSPLAYZONE`}
   description={game.description}
 >
   <Sidebar activePage="library" />
@@ -74,7 +46,7 @@ const systemControls = controlsBySystem[game.system] || controlsBySystem.dos;
         <nav aria-label="Breadcrumb" class="flex items-center gap-2 text-[12px] text-[#999999]">
           <a href="/" class="hover:text-[#ffffff] transition-colors">Home</a>
           <span class="text-[#525252]">/</span>
-          <a href={`/library?system=${game.system}`} class="hover:text-[#ffffff] transition-colors">{game.systemName}</a>
+          <a href={`/library?genre=${encodeURIComponent(game.genreCategory)}`} class="hover:text-[#ffffff] transition-colors">{game.genre}</a>
           <span class="text-[#525252]">/</span>
           <span class="text-[#ffffff] font-medium truncate max-w-[200px] sm:max-w-none">{game.title}</span>
         </nav>
@@ -160,7 +132,7 @@ const systemControls = controlsBySystem[game.system] || controlsBySystem.dos;
                   data-game-id={game.id}
                 >
                   <svg class="w-4.5 h-4.5 fill-current" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
-                  <span>{game.requiresRom ? 'Launch Core & Load ROM' : 'Play Now in Browser'}</span>
+                  <span>Play Now in Browser</span>
                 </button>
 
                 <button
@@ -196,8 +168,8 @@ const systemControls = controlsBySystem[game.system] || controlsBySystem.dos;
                   {game.rating} / 5.0
                 </span>
                 {game.plays && <span>{game.plays}</span>}
-                <span class={game.requiresRom ? 'text-amber-400' : 'text-emerald-400'}>
-                  {game.requiresRom ? 'Bring Your Own Local Backup (.iso / .bin / .img)' : 'Zero-Install Instant Play Ready'}
+                <span class="text-emerald-400">
+                  Zero-Install Instant Play Ready
                 </span>
               </div>
             </div>
@@ -240,15 +212,15 @@ const systemControls = controlsBySystem[game.system] || controlsBySystem.dos;
               </li>
               <li class="flex items-center gap-2">
                 <span class="w-1.5 h-1.5 rounded-full bg-[#0075ff]"></span>
-                In-game PNG screenshot & WebM clip capture
+                In-game PNG screenshot &amp; WebM clip capture
               </li>
               <li class="flex items-center gap-2">
                 <span class="w-1.5 h-1.5 rounded-full bg-[#0075ff]"></span>
-                CRT scanlines & Green Phosphor shader modes
+                CRT scanlines &amp; Green Phosphor shader modes
               </li>
               <li class="flex items-center gap-2">
                 <span class="w-1.5 h-1.5 rounded-full bg-[#0075ff]"></span>
-                USB / Bluetooth Gamepad & mobile touch controls
+                Tactile Nokia keypad &amp; custom keyboard controls
               </li>
             </ul>
           </div>
@@ -259,8 +231,8 @@ const systemControls = controlsBySystem[game.system] || controlsBySystem.dos;
       <section>
         <div class="flex items-center justify-between mb-5">
           <h2 class="text-[18px] font-semibold text-[#ffffff] tracking-tight">Similar Classics</h2>
-          <a href={`/library?system=${game.system}`} class="text-[13px] font-medium text-[#0075ff] hover:underline">
-            More {game.systemName} →
+          <a href={`/library?genre=${encodeURIComponent(game.genreCategory)}`} class="text-[13px] font-medium text-[#0075ff] hover:underline">
+            More {game.genre} →
           </a>
         </div>
 

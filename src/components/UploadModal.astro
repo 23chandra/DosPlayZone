@@ -1,5 +1,5 @@
 ---
-// UploadModal.astro - Morphic Design System Compliant (All 5 Core Systems Supported)
+// UploadModal.astro - Morphic Design System Compliant (Java J2ME .JAR / .JAD Support)
 ---
 
 <div id="upload-modal" class="fixed inset-0 z-50 flex items-center justify-center p-3 xs:p-4 bg-[#000000]/80 backdrop-blur-xs opacity-0 pointer-events-none transition-all duration-300">
@@ -16,10 +16,10 @@
     <div class="mb-5 sm:mb-6 pr-8">
       <span class="text-[11px] sm:text-[12px] font-medium text-[#0075ff] uppercase tracking-wider block">Local Browser Emulator</span>
       <h2 class="text-[18px] sm:text-[20px] font-bold text-[#ffffff] tracking-[-0.44px] leading-[1.33] mt-1">
-        Upload Your Game ROM or Disk Image
+        Upload Your Java (J2ME) Game
       </h2>
       <p class="text-[13px] sm:text-[14px] text-[#999999] leading-[1.5] tracking-[-0.14px] mt-1 font-normal">
-        Drag & drop any MS-DOS, Windows XP, Java J2ME, PlayStation 1, or x86 Windows 95 image. Everything runs 100% locally in your browser WebAssembly sandbox.
+        Drag & drop any Java J2ME mobile game archive (.jar or .jad). Everything runs 100% locally inside your browser Nokia virtual machine.
       </p>
     </div>
 
@@ -28,7 +28,7 @@
       id="dropzone" 
       class="border-2 border-dashed border-white/15 hover:border-[#0075ff] rounded-[10px] p-5 sm:p-8 flex flex-col items-center justify-center text-center bg-[#292929] transition-colors cursor-pointer group"
     >
-      <input type="file" id="rom-file-input" class="hidden" accept=".zip,.exe,.com,.bat,.jar,.jad,.iso,.bin,.cue,.chd,.pbp,.img,.vhd" />
+      <input type="file" id="rom-file-input" class="hidden" accept=".jar,.jad" />
       
       <div class="w-10 sm:w-12 h-10 sm:h-12 rounded-[7px] bg-[#212121] text-[#999999] group-hover:text-[#ffffff] flex items-center justify-center mb-2.5 sm:mb-3 transition-colors">
         <svg class="w-5 sm:w-6 h-5 sm:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -37,19 +37,17 @@
       </div>
 
       <span class="text-[13px] sm:text-[14px] font-medium text-[#ffffff]">
-        Drag & drop your ROM, disc image, or executable here
+        Drag & drop your Java .JAR or .JAD file here
       </span>
       <span class="text-[11px] sm:text-[12px] text-[#999999] mt-1">
-        or <span class="text-[#0075ff] underline underline-offset-2">browse files from computer</span>
+        or <span class="text-[#0075ff] underline underline-offset-2">browse files from your device</span>
       </span>
 
       <!-- Supported File Formats Tags -->
       <div class="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 mt-4 sm:mt-5 pt-3 sm:pt-4 border-t border-white/10 max-w-lg">
-        <span class="text-[10px] sm:text-[11px] px-2.5 py-1 rounded-[7px] bg-[#212121] text-[#0075ff] border border-[#0075ff]/30 font-medium">MS-DOS: .zip .exe .com</span>
-        <span class="text-[10px] sm:text-[11px] px-2.5 py-1 rounded-[7px] bg-[#212121] text-[#00c8ff] border border-[#00c8ff]/30 font-medium">WinXP: .exe .zip</span>
-        <span class="text-[10px] sm:text-[11px] px-2.5 py-1 rounded-[7px] bg-[#212121] text-[#00ff66] border border-[#00ff66]/30 font-medium">Java: .jar .jad</span>
-        <span class="text-[10px] sm:text-[11px] px-2.5 py-1 rounded-[7px] bg-[#212121] text-purple-300 border border-purple-400/30 font-medium">PS1: .bin .iso .chd .pbp</span>
-        <span class="text-[10px] sm:text-[11px] px-2.5 py-1 rounded-[7px] bg-[#212121] text-amber-300 border border-amber-400/30 font-medium">Win95/x86: .img .vhd .iso</span>
+        <span class="text-[10px] sm:text-[11px] px-2.5 py-1 rounded-[7px] bg-[#212121] text-[#00ff66] border border-[#00ff66]/30 font-medium">Java J2ME: .jar .jad</span>
+        <span class="text-[10px] sm:text-[11px] px-2.5 py-1 rounded-[7px] bg-[#212121] text-[#0075ff] border border-[#0075ff]/30 font-medium">MIDP 2.0 / CLDC 1.1</span>
+        <span class="text-[10px] sm:text-[11px] px-2.5 py-1 rounded-[7px] bg-[#212121] text-[#cccccc] border border-white/10 font-medium">240×320 Nokia Profile</span>
       </div>
     </div>
 
@@ -58,30 +56,25 @@
       <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
       </svg>
-      <span id="unsupported-format-text">Unsupported format. Supported: .zip, .exe, .com, .jar, .bin, .iso, .chd, .pbp, .img, .vhd.</span>
+      <span id="unsupported-format-text">Unsupported format. Please select a Java J2ME .jar or .jad file.</span>
     </div>
 
     <!-- Detected Game Details -->
     <div id="file-info-box" class="hidden mt-4 p-3 sm:p-3.5 rounded-[10px] bg-[#292929] border border-white/10">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
-          <div class="w-8 h-8 rounded-[7px] bg-[#212121] flex items-center justify-center text-[#0075ff] font-bold text-[11px] uppercase shrink-0" id="detected-badge">
-            DOS
+          <div class="w-8 h-8 rounded-[7px] bg-[#212121] flex items-center justify-center text-[#00ff66] font-bold text-[10px] uppercase shrink-0" id="detected-badge">
+            JAVA
           </div>
           <div class="min-w-0 flex-1">
-            <h4 class="text-[13px] sm:text-[14px] font-semibold text-[#ffffff] truncate" id="detected-filename">game.zip</h4>
-            <span class="text-[11px] sm:text-[12px] text-[#999999]" id="detected-filesize">0 MB</span>
+            <h4 class="text-[13px] sm:text-[14px] font-semibold text-[#ffffff] truncate" id="detected-filename">game.jar</h4>
+            <span class="text-[11px] sm:text-[12px] text-[#999999]" id="detected-filesize">0 KB</span>
           </div>
         </div>
 
-        <!-- System Override Select -->
-        <select id="system-override" class="bg-[#212121] text-[12px] text-[#ffffff] border border-white/10 rounded-[7px] px-3 py-1.5 focus:outline-none focus:border-[#0075ff] w-full sm:w-auto shrink-0">
-          <option value="dos">MS-DOS (.zip, .exe, .com)</option>
-          <option value="winxp">Windows XP (BoxedWine: .exe, .zip)</option>
-          <option value="java">Java J2ME (.jar)</option>
-          <option value="ps1">PlayStation 1 (EmulatorJS: .bin, .iso, .chd, .pbp)</option>
-          <option value="win95">Windows 95 / x86 PC (v86: .img, .vhd, .iso)</option>
-        </select>
+        <span class="bg-[#212121] text-[12px] text-[#00ff66] border border-[#00ff66]/30 rounded-[7px] px-3 py-1.5 w-full sm:w-auto text-center shrink-0 font-medium">
+          Java J2ME Core
+        </span>
       </div>
 
       <!-- Launch Uploaded Game CTA -->
@@ -92,7 +85,7 @@
         <svg class="w-4 h-4 fill-current shrink-0" viewBox="0 0 24 24">
           <path d="M8 5v14l11-7z"/>
         </svg>
-        <span>Launch Game in Browser</span>
+        <span>Launch Java Game in Browser</span>
       </button>
     </div>
   </div>

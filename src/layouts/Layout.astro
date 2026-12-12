@@ -8,8 +8,8 @@ interface Props {
 }
 
 const {
-	title = 'DOSPLAYZONE — In-Browser Retro Gaming Console',
-	description = 'Play MS-DOS, Windows XP, Java J2ME, PlayStation 1, and Windows 95 games directly in your browser.'
+	title = 'DOSPLAYZONE — In-Browser Java (J2ME) Mobile Gaming Console',
+	description = 'Play classic Java (J2ME) Nokia & Gameloft mobile games directly in your browser with zero installs.'
 } = Astro.props;
 ---
 
@@ -29,8 +29,6 @@ const {
 		<link rel="preconnect" href="https://fonts.googleapis.com">
 		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 		<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;900&display=swap" rel="stylesheet">
-		<!-- JS-DOS Native Controls & DOS.ZONE Player UI -->
-		<link rel="stylesheet" href="/emulators/jsdos/js-dos.css" />
 		<meta name="generator" content={Astro.generator} />
 		<title>{title}</title>
 		<meta name="description" content={description} />

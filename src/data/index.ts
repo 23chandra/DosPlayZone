@@ -1,26 +1,24 @@
-// src/data/index.ts - Modular Architecture for Per-System Retro Games
-import dosGames from './dos.json';
-import ps1Games from './ps1.json';
+// src/data/index.ts - Java (J2ME) Retro Games Catalog
 import javaGames from './java.json';
-import win95Games from './win95.json';
-import winxpGames from './winxp.json';
 
 export interface GameItem {
   id: string;
   title: string;
-  system: 'dos' | 'ps1' | 'java' | 'win95' | 'winxp';
+  system: 'java';
   systemName: string;
   year: number;
-  era: '1980-1988' | '1989-1994' | '1995-1998' | '2001-2008';
+  era: '1995-1998' | '2001-2008' | '2009-2012';
   genre: string;
   genreCategory:
+    | 'action-adventure'
     | 'action-fps'
-    | 'platformer'
-    | 'fighting'
-    | 'rpg-adventure'
     | 'arcade-racing'
+    | 'platformer'
+    | 'classic-arcade'
+    | 'strategy-rpg'
     | 'puzzle-strategy'
-    | 'virtual-os';
+    | 'rpg-adventure'
+    | 'fighting';
   tags: string[];
   coverImage: string;
   description: string;
@@ -35,15 +33,9 @@ export interface GameItem {
   requiresRom?: boolean;
 }
 
-export { dosGames, ps1Games, javaGames, win95Games, winxpGames };
+export { javaGames };
 
-export const allGames: GameItem[] = [
-  ...(dosGames as GameItem[]),
-  ...(ps1Games as GameItem[]),
-  ...(javaGames as GameItem[]),
-  ...(win95Games as GameItem[]),
-  ...(winxpGames as GameItem[]),
-];
+export const allGames: GameItem[] = [...(javaGames as GameItem[])];
 
 export function getGameById(id: string): GameItem | undefined {
   return allGames.find((g) => g.id === id);

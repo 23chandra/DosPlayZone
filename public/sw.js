@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dosplayzone-v4';
+const CACHE_NAME = 'dosplayzone-v5';
 const IS_PREVIEW_HOST =
   self.location.hostname.startsWith('ais-dev-') ||
   self.location.hostname.startsWith('ais-pre-');
