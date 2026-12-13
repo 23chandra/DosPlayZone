@@ -39,6 +39,7 @@ type EmulatorManagerLike = {
   }) => Promise<void>;
   showToast: (msg: string) => void;
   refreshFavoritesFilter?: () => void;
+  refreshNdsKeybindings?: () => void;
 };
 
 let activeRecorder: MediaRecorder | null = null;
@@ -479,6 +480,9 @@ function setupKeyRemapperAndGamepadTester(manager: EmulatorManagerLike) {
     cachedKeybindings = saveKeybindings(cachedKeybindings);
     listeningRemap = null;
     renderBindingLabels();
+    if (system === 'nds') {
+      manager.refreshNdsKeybindings?.();
+    }
     manager.showToast(`Bound ${system.toUpperCase()} ${action.toUpperCase()} → ${formatKeyCodeLabel(e.code)}`);
   });
 
@@ -486,6 +490,7 @@ function setupKeyRemapperAndGamepadTester(manager: EmulatorManagerLike) {
     cachedKeybindings = resetKeybindings();
     listeningRemap = null;
     renderBindingLabels();
+    manager.refreshNdsKeybindings?.();
     manager.showToast('Keyboard bindings restored to defaults');
   });
 

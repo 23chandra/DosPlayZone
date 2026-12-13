@@ -2,6 +2,7 @@
 import JSZip from 'jszip';
 import gamesCatalog, { type GameSystem } from '../data/index';
 import {
+  formatKeyCodeLabel,
   getCachedNdsRom,
   getFavoriteIds,
   listCachedNdsRomIds,
@@ -46,6 +47,29 @@ function base64ToUint8(b64: string): Uint8Array {
   return out;
 }
 
+const NDS_ACTION_TO_BTN: Record<string, number> = {
+  b: 0,
+  y: 1,
+  select: 2,
+  start: 3,
+  up: 4,
+  down: 5,
+  left: 6,
+  right: 7,
+  a: 8,
+  x: 9,
+  l: 10,
+  r: 11,
+  mic: 14,
+};
+
+const NDS_DPAD_INDEX_TO_DIR: Record<number, 'up' | 'down' | 'left' | 'right'> = {
+  4: 'up',
+  5: 'down',
+  6: 'left',
+  7: 'right',
+};
+
 class EmulatorManager {
   private activeSystem: GameSystem | null = null;
   private currentRunner: { system: GameSystem; stop: () => Promise<void>; exit: () => Promise<void> } | null = null;
@@ -57,6 +81,14 @@ class EmulatorManager {
   public currentSpeedMultiplier: number = 1.0;
   private ndsCore: 'desmume2015' | 'melonds' = 'desmume2015';
   private ndsLayout: string = 'top/bottom';
+  private ndsPortraitLayout: string = 'top/bottom';
+  private ndsLandscapeLayout: string = 'left/right';
+  private ndsCurrentMode: 'desktop' | 'mobile-portrait' | 'mobile-landscape' = 'desktop';
+  private ndsDesktopPadHidden: boolean = false;
+  private ndsActiveSources = new Map<number, Set<string>>();
+  private ndsActiveVisuals = new Map<number, Set<string>>();
+  private ndsGamepadVisualRaf: number | null = null;
+  private ndsOrientationTimer: number | null = null;
   private ndsMessageListener: ((e: MessageEvent) => void) | null = null;
   private pendingNdsSaveResolve: ((bytes: Uint8Array | null) => void) | null = null;
   private lastNdsStateBytes: Uint8Array | null = null;
@@ -313,6 +345,7 @@ class EmulatorManager {
         if (badgeText) badgeText.textContent = `🎮 ${name}`;
         badge?.classList.remove('hidden');
         this.showToast(`Gamepad Connected: ${name}`);
+        this.startNdsGamepadVisualLoop();
       } else if (badgeText) {
         badgeText.textContent = 'Keyboard Ready';
       }
@@ -322,6 +355,7 @@ class EmulatorManager {
     window.addEventListener('gamepaddisconnected', () => {
       if (badgeText) badgeText.textContent = 'Keyboard Ready';
       this.showToast('Gamepad Disconnected');
+      this.stopNdsGamepadVisualLoop();
     });
   }
 
@@ -418,6 +452,8 @@ class EmulatorManager {
 
     if (!playerModal) return;
 
+    document.documentElement.classList.add('overflow-hidden');
+    document.body.classList.add('overflow-hidden');
     playerModal.classList.remove('opacity-0', 'pointer-events-none');
     if (titleEl) titleEl.textContent = mergedOptions.title;
     if (badgeEl) badgeEl.textContent = resolvedSystem === 'nds' ? 'NINTENDO DS' : 'JAVA J2ME';
@@ -430,6 +466,7 @@ class EmulatorManager {
     } else {
       ndsScreen?.classList.add('hidden');
       nokiaScreen?.classList.remove('hidden');
+      playerModal.classList.remove('nds-mobile-active');
       if (loaderStatus) loaderStatus.textContent = 'Booting Java (J2ME) Virtual Machine...';
       if (loaderSubstatus) loaderSubstatus.textContent = 'Initializing Nokia 240×320 MIDP 2.0 runtime';
     }
@@ -762,9 +799,248 @@ class EmulatorManager {
     }, 4000);
   }
 
-  private applyNdsLayoutUi(layout: string) {
+  private isNdsMobileDevice(): boolean {
+    if (typeof window === 'undefined') return false;
+    const hasCoarse = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+    const hasAnyFine = window.matchMedia?.('(any-pointer: fine)').matches ?? false;
+    const hasTouch = hasCoarse || 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+    const shortSide = Math.min(window.innerWidth, window.innerHeight);
+    if (hasCoarse && !hasAnyFine) return true;
+    if (hasTouch && shortSide <= 600) return true;
+    return false;
+  }
+
+  private formatCompactKeycap(code: string): string {
+    const compact: Record<string, string> = {
+      ArrowUp: '↑',
+      ArrowDown: '↓',
+      ArrowLeft: '←',
+      ArrowRight: '→',
+      ShiftRight: 'R-Shf',
+      ShiftLeft: 'L-Shf',
+      ControlLeft: 'L-Ctl',
+      ControlRight: 'R-Ctl',
+      Space: 'Spc',
+      Enter: 'Ent',
+      Tab: 'Tab',
+    };
+    if (compact[code]) return compact[code];
+    return formatKeyCodeLabel(code);
+  }
+
+  public refreshNdsKeybindings() {
+    const ndsKeys = getActiveKeybindings().nds as Record<string, string>;
+    document.querySelectorAll<HTMLElement>('[data-nds-keycap]').forEach((el) => {
+      const action = el.getAttribute('data-nds-keycap') || '';
+      const code = ndsKeys[action];
+      if (code) {
+        el.textContent = this.formatCompactKeycap(code);
+      }
+    });
+
+    if (this.activeSystem === 'nds') {
+      const ndsFrame = document.getElementById('nds-frame') as HTMLIFrameElement | null;
+      ndsFrame?.contentWindow?.postMessage(
+        { type: 'nds-update-keybindings', keybindings: ndsKeys },
+        window.location.origin
+      );
+    }
+  }
+
+  private setNdsVisualSource(buttonIndex: number, source: string, active: boolean) {
+    let set = this.ndsActiveVisuals.get(buttonIndex);
+    if (!set) {
+      set = new Set<string>();
+      this.ndsActiveVisuals.set(buttonIndex, set);
+    }
+    if (active) set.add(source);
+    else set.delete(source);
+
+    const isPressed = set.size > 0;
+    document.querySelectorAll<HTMLElement>(`[data-nds-btn="${buttonIndex}"]`).forEach((el) => {
+      el.classList.toggle('is-pressed', isPressed);
+    });
+
+    const dpadDir = NDS_DPAD_INDEX_TO_DIR[buttonIndex];
+    if (dpadDir) {
+      document.querySelectorAll(`.nds-m-dpad-tri[data-dpad-dir="${dpadDir}"]`).forEach((tri) => {
+        tri.classList.toggle('is-active', isPressed);
+      });
+    }
+  }
+
+  private sendNdsButtonInput(buttonIndex: number, source: string, active: boolean) {
+    let set = this.ndsActiveSources.get(buttonIndex);
+    if (!set) {
+      set = new Set<string>();
+      this.ndsActiveSources.set(buttonIndex, set);
+    }
+    const wasPressed = set.size > 0;
+    if (active) set.add(source);
+    else set.delete(source);
+    const isPressed = set.size > 0;
+
+    if (wasPressed !== isPressed) {
+      const ndsFrame = document.getElementById('nds-frame') as HTMLIFrameElement | null;
+      ndsFrame?.contentWindow?.postMessage(
+        { type: 'nds-input', buttonIndex, pressed: isPressed },
+        window.location.origin
+      );
+    }
+    this.setNdsVisualSource(buttonIndex, source, active);
+  }
+
+  private clearAllNdsButtonStates() {
+    const activeInputButtons = Array.from(this.ndsActiveSources.keys());
+    this.ndsActiveSources.clear();
+    this.ndsActiveVisuals.clear();
+    const ndsFrame = document.getElementById('nds-frame') as HTMLIFrameElement | null;
+    for (const btnIdx of activeInputButtons) {
+      ndsFrame?.contentWindow?.postMessage(
+        { type: 'nds-input', buttonIndex: btnIdx, pressed: false },
+        window.location.origin
+      );
+    }
+    document.querySelectorAll('#nds-console-screen .is-pressed').forEach((el) => el.classList.remove('is-pressed'));
+    document.querySelectorAll('#nds-console-screen .nds-m-dpad-tri.is-active').forEach((el) => el.classList.remove('is-active'));
+  }
+
+  private getNdsActionForCode(code: string): { action: string; btnIdx?: number; isSwap?: boolean } | null {
+    const ndsKeys = getActiveKeybindings().nds as Record<string, string>;
+    if (code === ndsKeys.swapScreen) return { action: 'swapScreen', isSwap: true };
+    for (const [action, btnIdx] of Object.entries(NDS_ACTION_TO_BTN)) {
+      if (ndsKeys[action] === code) {
+        return { action, btnIdx };
+      }
+    }
+    return null;
+  }
+
+  private startNdsGamepadVisualLoop() {
+    if (this.ndsGamepadVisualRaf !== null) return;
+    const poll = () => {
+      if (this.activeSystem !== 'nds') {
+        this.ndsGamepadVisualRaf = null;
+        return;
+      }
+      const pads = navigator.getGamepads ? Array.from(navigator.getGamepads()).filter(Boolean) : [];
+      const gp = pads[0];
+      if (!gp) {
+        this.ndsGamepadVisualRaf = null;
+        return;
+      }
+      // Standard Gamepad API mapping to DS buttons (0:B/Cross, 1:A/Circle, 2:Y/Square, 3:X/Triangle, 4:L, 5:R, 8:Select, 9:Start, 12..15:D-pad)
+      const gpToDs: Array<[number, number]> = [
+        [0, 0],
+        [1, 8],
+        [2, 1],
+        [3, 9],
+        [4, 10],
+        [5, 11],
+        [8, 2],
+        [9, 3],
+        [12, 4],
+        [13, 5],
+        [14, 6],
+        [15, 7],
+      ];
+      for (const [gpIdx, dsIdx] of gpToDs) {
+        const b = gp.buttons[gpIdx];
+        const pressed = Boolean(b && (b.pressed || b.value > 0.5));
+        this.setNdsVisualSource(dsIdx, 'gamepad', pressed);
+      }
+      const axX = gp.axes[0] || 0;
+      const axY = gp.axes[1] || 0;
+      if (Math.abs(axX) > 0.45) {
+        this.setNdsVisualSource(6, 'gamepad-axis', axX < -0.45);
+        this.setNdsVisualSource(7, 'gamepad-axis', axX > 0.45);
+      } else {
+        this.setNdsVisualSource(6, 'gamepad-axis', false);
+        this.setNdsVisualSource(7, 'gamepad-axis', false);
+      }
+      if (Math.abs(axY) > 0.45) {
+        this.setNdsVisualSource(4, 'gamepad-axis', axY < -0.45);
+        this.setNdsVisualSource(5, 'gamepad-axis', axY > 0.45);
+      } else {
+        this.setNdsVisualSource(4, 'gamepad-axis', false);
+        this.setNdsVisualSource(5, 'gamepad-axis', false);
+      }
+      this.ndsGamepadVisualRaf = requestAnimationFrame(poll);
+    };
+    this.ndsGamepadVisualRaf = requestAnimationFrame(poll);
+  }
+
+  private stopNdsGamepadVisualLoop() {
+    if (this.ndsGamepadVisualRaf !== null) {
+      cancelAnimationFrame(this.ndsGamepadVisualRaf);
+      this.ndsGamepadVisualRaf = null;
+    }
+    for (const idx of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]) {
+      this.setNdsVisualSource(idx, 'gamepad', false);
+      this.setNdsVisualSource(idx, 'gamepad-axis', false);
+    }
+  }
+
+  private syncNdsViewportLayout(sendToCore = true) {
+    if (typeof window === 'undefined') return;
+    const consoleScreen = document.getElementById('nds-console-screen');
+    const playerModal = document.getElementById('player-modal');
+    if (!consoleScreen) return;
+
+    const isMobile = this.isNdsMobileDevice();
+    const isLandscape = window.innerWidth > window.innerHeight;
+    const prevMode = this.ndsCurrentMode;
+    const nextMode: 'desktop' | 'mobile-portrait' | 'mobile-landscape' = isMobile
+      ? isLandscape
+        ? 'mobile-landscape'
+        : 'mobile-portrait'
+      : 'desktop';
+
+    this.ndsCurrentMode = nextMode;
+    consoleScreen.setAttribute('data-nds-mode', nextMode);
+    consoleScreen.setAttribute('data-pc-pad-hidden', this.ndsDesktopPadHidden ? 'true' : 'false');
+    if (playerModal) {
+      playerModal.classList.toggle('nds-mobile-active', isMobile && this.activeSystem === 'nds');
+    }
+    const toast = document.getElementById('retro-toast');
+    if (toast) {
+      toast.classList.toggle('nds-mobile-toast', isMobile && this.activeSystem === 'nds');
+    }
+
+    if (this.activeSystem === 'nds' && isMobile && prevMode !== nextMode) {
+      const targetLayout = nextMode === 'mobile-landscape' ? this.ndsLandscapeLayout : this.ndsPortraitLayout;
+      if (targetLayout !== this.ndsLayout) {
+        this.applyNdsLayoutUi(targetLayout, false);
+        if (sendToCore) {
+          const ndsFrame = document.getElementById('nds-frame') as HTMLIFrameElement | null;
+          ndsFrame?.contentWindow?.postMessage(
+            { type: 'nds-set-layout', layout: targetLayout },
+            window.location.origin
+          );
+        }
+      }
+    }
+  }
+
+  private applyNdsLayoutUi(layout: string, rememberForOrientation = true) {
     this.ndsLayout = layout;
+    const consoleScreen = document.getElementById('nds-console-screen');
     const screenFrame = document.getElementById('nds-screen-frame');
+    const isWide = layout === 'left/right' || layout === 'right/left' || layout === 'top only' || layout === 'bottom only';
+
+    if (consoleScreen) {
+      consoleScreen.setAttribute('data-nds-layout', layout);
+      consoleScreen.setAttribute('data-nds-wide', isWide ? 'true' : 'false');
+    }
+
+    if (rememberForOrientation) {
+      if (this.ndsCurrentMode === 'mobile-landscape') {
+        this.ndsLandscapeLayout = layout;
+      } else if (this.ndsCurrentMode === 'mobile-portrait') {
+        this.ndsPortraitLayout = layout;
+      }
+    }
+
     if (screenFrame) {
       screenFrame.classList.remove('nds-layout-vertical', 'nds-layout-horizontal', 'nds-layout-single');
       if (layout === 'left/right' || layout === 'right/left') {
@@ -778,12 +1054,20 @@ class EmulatorManager {
 
     document.querySelectorAll('.nds-layout-btn').forEach((btn) => {
       const btnLayout = btn.getAttribute('data-nds-layout');
-      const active = btnLayout === layout || (layout === 'bottom/top' && btnLayout === 'top/bottom');
+      const active =
+        btnLayout === layout ||
+        (layout === 'bottom/top' && btnLayout === 'top/bottom') ||
+        (layout === 'right/left' && btnLayout === 'left/right');
       btn.classList.toggle('bg-[#0075ff]', active);
       btn.classList.toggle('text-[#ffffff]', active);
       btn.classList.toggle('bg-[#292929]', !active);
       btn.classList.toggle('text-[#999999]', !active);
     });
+
+    const touchFocusBtn = document.getElementById('nds-m-touch-btn');
+    if (touchFocusBtn) {
+      touchFocusBtn.classList.toggle('is-active-toggle', layout === 'bottom only' || layout === 'top only');
+    }
   }
 
   private showNdsRomOverlay(options: LaunchOptions) {
@@ -827,6 +1111,10 @@ class EmulatorManager {
       browseInstant.onclick = () => {
         this.activeSystem = null;
         this.stopActiveRunner();
+        document.documentElement.classList.remove('overflow-hidden');
+        document.body.classList.remove('overflow-hidden');
+        document.getElementById('retro-toast')?.classList.remove('nds-mobile-toast');
+        document.getElementById('player-modal')?.classList.remove('nds-mobile-active');
         document.getElementById('player-modal')?.classList.add('opacity-0', 'pointer-events-none');
       };
     }
@@ -874,10 +1162,10 @@ class EmulatorManager {
     const playerFps = document.getElementById('player-fps');
     const playerRes = document.getElementById('player-res');
     const coreSelect = document.getElementById('nds-core-select') as HTMLSelectElement | null;
-    const virtualPad = document.getElementById('nds-virtual-pad');
 
     overlay?.classList.add('hidden');
     this.lastNdsStateBytes = options.stateBytes || null;
+    this.clearAllNdsButtonStates();
 
     let savedCore: 'desmume2015' | 'melonds' = 'desmume2015';
     let savedLayout = 'top/bottom';
@@ -888,23 +1176,32 @@ class EmulatorManager {
       if (storedLayout) savedLayout = storedLayout;
     } catch {}
 
+    const isMobile = this.isNdsMobileDevice();
+    const isLandscape = typeof window !== 'undefined' && window.innerWidth > window.innerHeight;
+    this.ndsPortraitLayout = options.screenLayout || (savedLayout === 'left/right' || savedLayout === 'right/left' ? 'top/bottom' : savedLayout);
+    this.ndsLandscapeLayout =
+      options.screenLayout === 'top only' || options.screenLayout === 'bottom only'
+        ? options.screenLayout
+        : 'left/right';
+
     this.ndsCore = options.core || savedCore;
-    this.ndsLayout = options.screenLayout || savedLayout;
+    const initialLayout = isMobile
+      ? isLandscape
+        ? this.ndsLandscapeLayout
+        : this.ndsPortraitLayout
+      : options.screenLayout || savedLayout;
+
     if (coreSelect) coreSelect.value = this.ndsCore;
-    this.applyNdsLayoutUi(this.ndsLayout);
+    this.syncNdsViewportLayout(false);
+    this.applyNdsLayoutUi(initialLayout, false);
+    this.refreshNdsKeybindings();
+    this.startNdsGamepadVisualLoop();
 
     if (playerFps) playerFps.textContent = '60 FPS';
     if (playerRes) playerRes.textContent = `256×384 (${this.ndsCore === 'melonds' ? 'melonDS' : 'DeSmuME 2015'})`;
 
     this.currentSpeedMultiplier = 1.0;
     this.updateSpeedUI();
-
-    const isTouchDevice =
-      typeof window !== 'undefined' &&
-      (window.matchMedia?.('(pointer: coarse)').matches || navigator.maxTouchPoints > 0);
-    if (virtualPad) {
-      virtualPad.classList.toggle('hidden', !isTouchDevice);
-    }
 
     if (loader) loader.classList.remove('hidden');
     if (loaderStatus) loaderStatus.textContent = `Booting ${this.ndsCore === 'melonds' ? 'melonDS' : 'DeSmuME 2015'} Core...`;
@@ -1113,6 +1410,33 @@ class EmulatorManager {
           this.pendingNdsSaveResolve = null;
         }
         this.showToast('Save state operation failed');
+      } else if (msg.type === 'nds-key-visual') {
+        const code = String(msg.code || '');
+        const hit = this.getNdsActionForCode(code);
+        if (hit && typeof hit.btnIdx === 'number') {
+          const pressed = Boolean(msg.pressed);
+          this.setNdsVisualSource(hit.btnIdx, 'iframe-kbd', pressed);
+          if (!pressed) {
+            this.sendNdsButtonInput(hit.btnIdx, `kbd:${code}`, false);
+          }
+        }
+      } else if (msg.type === 'nds-key-visual-clear') {
+        for (const idx of Object.values(NDS_ACTION_TO_BTN)) {
+          this.setNdsVisualSource(idx, 'iframe-kbd', false);
+        }
+      } else if (msg.type === 'nds-hotkey') {
+        const code = String(msg.code || '');
+        const key = String(msg.key || '');
+        const swapCode = getActiveKeybindings().nds.swapScreen;
+        if (code === swapCode) {
+          document.getElementById('nds-swap-screen-btn')?.click();
+        } else if (key === '[') {
+          this.stepSpeed('down');
+        } else if (key === ']') {
+          this.stepSpeed('up');
+        } else if (key === '\\') {
+          this.setSpeed(1.0);
+        }
       }
     };
 
@@ -1165,6 +1489,10 @@ class EmulatorManager {
     const badge = document.getElementById('speed-badge-text');
     if (badge) {
       badge.textContent = `${this.currentSpeedMultiplier}x`;
+    }
+    const ffBtn = document.getElementById('nds-m-ff-btn');
+    if (ffBtn) {
+      ffBtn.classList.toggle('is-active-toggle', this.currentSpeedMultiplier > 1.01);
     }
   }
 
@@ -1334,8 +1662,14 @@ class EmulatorManager {
     const ndsScreenFrame = document.getElementById('nds-screen-frame');
 
     exitBtn?.addEventListener('click', async () => {
+      this.clearAllNdsButtonStates();
+      this.stopNdsGamepadVisualLoop();
       this.activeSystem = null;
       await this.stopActiveRunner();
+      document.documentElement.classList.remove('overflow-hidden');
+      document.body.classList.remove('overflow-hidden');
+      document.getElementById('retro-toast')?.classList.remove('nds-mobile-toast');
+      modal?.classList.remove('nds-mobile-active');
       document.getElementById('nds-console-screen')?.classList.add('hidden');
       document.getElementById('nokia-mobile-screen')?.classList.remove('hidden');
       modal?.classList.add('opacity-0', 'pointer-events-none');
@@ -1453,39 +1787,19 @@ class EmulatorManager {
           return;
         }
 
-        const ndsActionToBtn: Record<string, number> = {
-          b: 0,
-          y: 1,
-          select: 2,
-          start: 3,
-          up: 4,
-          down: 5,
-          left: 6,
-          right: 7,
-          a: 8,
-          x: 9,
-          l: 10,
-          r: 11,
-          mic: 14,
-        };
-
         if (this.activeSystem === 'nds') {
-          const ndsKeys = getActiveKeybindings().nds;
-          if (e.code === ndsKeys.swapScreen) {
+          const hit = this.getNdsActionForCode(e.code);
+          if (hit?.isSwap) {
             e.preventDefault();
-            document.getElementById('nds-swap-screen-btn')?.click();
+            if (!e.repeat) document.getElementById('nds-swap-screen-btn')?.click();
             return;
           }
-          for (const [action, btnIdx] of Object.entries(ndsActionToBtn)) {
-            if ((ndsKeys as Record<string, string>)[action] === e.code) {
-              e.preventDefault();
-              const ndsFrame = document.getElementById('nds-frame') as HTMLIFrameElement | null;
-              ndsFrame?.contentWindow?.postMessage(
-                { type: 'nds-input', buttonIndex: btnIdx, pressed: true },
-                window.location.origin
-              );
-              return;
+          if (hit && typeof hit.btnIdx === 'number') {
+            e.preventDefault();
+            if (!e.repeat) {
+              this.sendNdsButtonInput(hit.btnIdx, `kbd:${e.code}`, true);
             }
+            return;
           }
           return;
         }
@@ -1508,31 +1822,9 @@ class EmulatorManager {
       if (isControlsModalOpen()) return;
 
       if (this.activeSystem === 'nds') {
-        const ndsKeys = getActiveKeybindings().nds;
-        const ndsActionToBtn: Record<string, number> = {
-          b: 0,
-          y: 1,
-          select: 2,
-          start: 3,
-          up: 4,
-          down: 5,
-          left: 6,
-          right: 7,
-          a: 8,
-          x: 9,
-          l: 10,
-          r: 11,
-          mic: 14,
-        };
-        for (const [action, btnIdx] of Object.entries(ndsActionToBtn)) {
-          if ((ndsKeys as Record<string, string>)[action] === e.code) {
-            const ndsFrame = document.getElementById('nds-frame') as HTMLIFrameElement | null;
-            ndsFrame?.contentWindow?.postMessage(
-              { type: 'nds-input', buttonIndex: btnIdx, pressed: false },
-              window.location.origin
-            );
-            return;
-          }
+        const hit = this.getNdsActionForCode(e.code);
+        if (hit && typeof hit.btnIdx === 'number') {
+          this.sendNdsButtonInput(hit.btnIdx, `kbd:${e.code}`, false);
         }
         return;
       }
@@ -1698,7 +1990,7 @@ class EmulatorManager {
       });
     });
 
-    document.getElementById('nds-swap-screen-btn')?.addEventListener('click', () => {
+    const swapScreens = () => {
       const next =
         this.ndsLayout === 'top/bottom'
           ? 'bottom/top'
@@ -1710,6 +2002,10 @@ class EmulatorManager {
           ? 'top only'
           : this.ndsLayout === 'left/right'
           ? 'right/left'
+          : this.ndsLayout === 'right/left'
+          ? 'left/right'
+          : this.ndsCurrentMode === 'mobile-landscape'
+          ? 'left/right'
           : 'top/bottom';
       this.applyNdsLayoutUi(next);
       const ndsFrame = document.getElementById('nds-frame') as HTMLIFrameElement | null;
@@ -1718,6 +2014,36 @@ class EmulatorManager {
         window.location.origin
       );
       this.showToast(`Screens: ${next}`);
+    };
+
+    document.getElementById('nds-swap-screen-btn')?.addEventListener('click', swapScreens);
+    document.getElementById('nds-pc-swap-btn')?.addEventListener('click', swapScreens);
+    document.getElementById('nds-m-swap-btn')?.addEventListener('click', swapScreens);
+
+    // Mobile Touch Focus button cycles Dual <-> Bottom Touch Zoom <-> Top Screen Zoom
+    document.getElementById('nds-m-touch-btn')?.addEventListener('click', () => {
+      const dualDefault = this.ndsCurrentMode === 'mobile-landscape' ? 'left/right' : 'top/bottom';
+      const next =
+        this.ndsLayout === 'bottom only'
+          ? 'top only'
+          : this.ndsLayout === 'top only'
+          ? dualDefault
+          : 'bottom only';
+      this.applyNdsLayoutUi(next);
+      const ndsFrame = document.getElementById('nds-frame') as HTMLIFrameElement | null;
+      ndsFrame?.contentWindow?.postMessage(
+        { type: 'nds-set-layout', layout: next },
+        window.location.origin
+      );
+      const label =
+        next === 'bottom only' ? 'Touch Screen Focus' : next === 'top only' ? 'Top Screen Focus' : 'Dual Screen View';
+      this.showToast(label);
+    });
+
+    // Mobile Fast Forward toggle (1x <-> 2x)
+    document.getElementById('nds-m-ff-btn')?.addEventListener('click', () => {
+      const nextSpeed = this.currentSpeedMultiplier > 1.01 ? 1.0 : 2.0;
+      this.setSpeed(nextSpeed);
     });
 
     const ndsCoreSelect = document.getElementById('nds-core-select') as HTMLSelectElement | null;
@@ -1733,36 +2059,208 @@ class EmulatorManager {
       }
     });
 
-    const bindNdsButtonHold = (el: Element | null, buttonIndex: number) => {
+    // Pointer-capture multi-touch hold binder (used for L, R, SELECT, START, Mic, and Desktop PC buttons)
+    const bindNdsPointerHold = (el: HTMLElement | null, buttonIndex: number, sourcePrefix: string) => {
       if (!el) return;
-      const sendInput = (pressed: boolean, e: Event) => {
+      const activePointers = new Set<number>();
+      const press = (e: PointerEvent) => {
+        if (e.button > 0) return;
         e.preventDefault();
-        const ndsFrame = document.getElementById('nds-frame') as HTMLIFrameElement | null;
-        ndsFrame?.contentWindow?.postMessage(
-          { type: 'nds-input', buttonIndex, pressed },
-          window.location.origin
-        );
+        activePointers.add(e.pointerId);
+        try {
+          el.setPointerCapture(e.pointerId);
+        } catch {}
+        this.sendNdsButtonInput(buttonIndex, `${sourcePrefix}:${e.pointerId}`, true);
       };
-      el.addEventListener('mousedown', (e) => sendInput(true, e));
-      el.addEventListener('mouseup', (e) => sendInput(false, e));
-      el.addEventListener('mouseleave', (e) => sendInput(false, e));
-      el.addEventListener('touchstart', (e) => sendInput(true, e), { passive: false });
-      el.addEventListener('touchend', (e) => sendInput(false, e), { passive: false });
+      const release = (e: PointerEvent) => {
+        if (!activePointers.has(e.pointerId)) return;
+        activePointers.delete(e.pointerId);
+        this.sendNdsButtonInput(buttonIndex, `${sourcePrefix}:${e.pointerId}`, false);
+      };
+      el.addEventListener('pointerdown', press);
+      el.addEventListener('pointerup', release);
+      el.addEventListener('pointercancel', release);
+      el.addEventListener('lostpointercapture', release);
     };
 
-    bindNdsButtonHold(document.getElementById('nds-mic-btn'), 14);
-    document.querySelectorAll('.nds-vbtn').forEach((btn) => {
+    bindNdsPointerHold(document.getElementById('nds-mic-btn'), 14, 'toolbar-mic');
+    document.querySelectorAll<HTMLElement>('.nds-pc-btn[data-nds-btn]').forEach((btn, i) => {
       const idx = Number(btn.getAttribute('data-nds-btn'));
       if (!Number.isNaN(idx)) {
-        bindNdsButtonHold(btn, idx);
+        bindNdsPointerHold(btn, idx, `pc-${i}`);
       }
     });
 
-    document.getElementById('nds-toggle-pad-btn')?.addEventListener('click', () => {
-      const pad = document.getElementById('nds-virtual-pad');
-      if (!pad) return;
-      pad.classList.toggle('hidden');
+    // Mobile discrete buttons (L, R, SELECT, START, Mic; ABXY uses thumb-roll cluster below)
+    document.querySelectorAll<HTMLElement>('.nds-vbtn[data-nds-btn]').forEach((btn, i) => {
+      if (btn.closest('#nds-m-abxy')) return;
+      const idx = Number(btn.getAttribute('data-nds-btn'));
+      if (!Number.isNaN(idx)) {
+        bindNdsPointerHold(btn, idx, `mob-${i}`);
+      }
     });
+
+    // Mobile ABXY Cluster: supports simultaneous multi-touch AND sliding thumb across X/Y/A/B
+    const mobileAbxy = document.getElementById('nds-m-abxy');
+    if (mobileAbxy) {
+      const abxyPointers = new Map<number, number>();
+      const abxyButtons = Array.from(mobileAbxy.querySelectorAll<HTMLElement>('.nds-m-face[data-nds-btn]'));
+      const hitTestAbxy = (clientX: number, clientY: number): number | null => {
+        let bestIdx: number | null = null;
+        let bestDist = Infinity;
+        for (const btn of abxyButtons) {
+          const rect = btn.getBoundingClientRect();
+          const cx = rect.left + rect.width / 2;
+          const cy = rect.top + rect.height / 2;
+          const d = Math.hypot(clientX - cx, clientY - cy);
+          const maxR = Math.max(rect.width, rect.height) * 0.72;
+          if (d <= maxR && d < bestDist) {
+            bestDist = d;
+            bestIdx = Number(btn.getAttribute('data-nds-btn'));
+          }
+        }
+        return bestIdx;
+      };
+      const updateAbxyPointer = (e: PointerEvent) => {
+        const nextBtn = hitTestAbxy(e.clientX, e.clientY);
+        const prevBtn = abxyPointers.get(e.pointerId);
+        if (prevBtn !== undefined && prevBtn !== nextBtn) {
+          this.sendNdsButtonInput(prevBtn, `abxy:${e.pointerId}`, false);
+          abxyPointers.delete(e.pointerId);
+        }
+        if (nextBtn !== null && !Number.isNaN(nextBtn) && prevBtn !== nextBtn) {
+          abxyPointers.set(e.pointerId, nextBtn);
+          this.sendNdsButtonInput(nextBtn, `abxy:${e.pointerId}`, true);
+        }
+      };
+      const releaseAbxyPointer = (e: PointerEvent) => {
+        const prevBtn = abxyPointers.get(e.pointerId);
+        if (prevBtn !== undefined) {
+          this.sendNdsButtonInput(prevBtn, `abxy:${e.pointerId}`, false);
+          abxyPointers.delete(e.pointerId);
+        }
+      };
+      mobileAbxy.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        try {
+          mobileAbxy.setPointerCapture(e.pointerId);
+        } catch {}
+        updateAbxyPointer(e);
+      });
+      mobileAbxy.addEventListener('pointermove', (e) => {
+        if (!abxyPointers.has(e.pointerId) && e.buttons === 0) return;
+        e.preventDefault();
+        updateAbxyPointer(e);
+      });
+      mobileAbxy.addEventListener('pointerup', releaseAbxyPointer);
+      mobileAbxy.addEventListener('pointercancel', releaseAbxyPointer);
+      mobileAbxy.addEventListener('lostpointercapture', releaseAbxyPointer);
+    }
+
+    // Mobile Unified 8-Way D-Pad (supports smooth thumb gliding & diagonal movement)
+    const mobileDpad = document.getElementById('nds-m-dpad');
+    if (mobileDpad) {
+      let activeDpadPointer: number | null = null;
+      const dirState: Record<'up' | 'down' | 'left' | 'right', boolean> = {
+        up: false,
+        down: false,
+        left: false,
+        right: false,
+      };
+      const applyDpad = (up: boolean, down: boolean, left: boolean, right: boolean) => {
+        const pairs: Array<['up' | 'down' | 'left' | 'right', number, boolean]> = [
+          ['up', 4, up],
+          ['down', 5, down],
+          ['left', 6, left],
+          ['right', 7, right],
+        ];
+        for (const [dir, btnIdx, next] of pairs) {
+          if (dirState[dir] !== next) {
+            dirState[dir] = next;
+            this.sendNdsButtonInput(btnIdx, 'm-dpad', next);
+          }
+        }
+      };
+      const evaluateDpadPoint = (clientX: number, clientY: number) => {
+        const rect = mobileDpad.getBoundingClientRect();
+        const dx = clientX - (rect.left + rect.width / 2);
+        const dy = clientY - (rect.top + rect.height / 2);
+        const dist = Math.hypot(dx, dy);
+        if (dist < rect.width * 0.11) {
+          applyDpad(false, false, false, false);
+          return;
+        }
+        const deg = (Math.atan2(dy, dx) * 180) / Math.PI;
+        const right = deg >= -67.5 && deg <= 67.5;
+        const down = deg >= 22.5 && deg <= 157.5;
+        const left = deg >= 112.5 || deg <= -112.5;
+        const up = deg >= -157.5 && deg <= -22.5;
+        applyDpad(up, down, left, right);
+      };
+      const releaseDpad = (e: PointerEvent) => {
+        if (activeDpadPointer !== e.pointerId) return;
+        activeDpadPointer = null;
+        applyDpad(false, false, false, false);
+      };
+      mobileDpad.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        activeDpadPointer = e.pointerId;
+        try {
+          mobileDpad.setPointerCapture(e.pointerId);
+        } catch {}
+        evaluateDpadPoint(e.clientX, e.clientY);
+      });
+      mobileDpad.addEventListener('pointermove', (e) => {
+        if (activeDpadPointer !== e.pointerId) return;
+        e.preventDefault();
+        evaluateDpadPoint(e.clientX, e.clientY);
+      });
+      mobileDpad.addEventListener('pointerup', releaseDpad);
+      mobileDpad.addEventListener('pointercancel', releaseDpad);
+      mobileDpad.addEventListener('lostpointercapture', releaseDpad);
+    }
+
+    // Desktop PC Controller Deck Show/Hide Toggle
+    const toggleDesktopPadBtn = document.getElementById('nds-toggle-pad-btn');
+    toggleDesktopPadBtn?.addEventListener('click', () => {
+      this.ndsDesktopPadHidden = !this.ndsDesktopPadHidden;
+      const consoleScreen = document.getElementById('nds-console-screen');
+      if (consoleScreen) {
+        consoleScreen.setAttribute('data-pc-pad-hidden', this.ndsDesktopPadHidden ? 'true' : 'false');
+      }
+      toggleDesktopPadBtn.setAttribute('aria-pressed', this.ndsDesktopPadHidden ? 'false' : 'true');
+      toggleDesktopPadBtn.classList.toggle('bg-[#0075ff]/20', !this.ndsDesktopPadHidden);
+      toggleDesktopPadBtn.classList.toggle('border-[#0075ff]/40', !this.ndsDesktopPadHidden);
+      toggleDesktopPadBtn.classList.toggle('bg-[#292929]', this.ndsDesktopPadHidden);
+      toggleDesktopPadBtn.classList.toggle('border-white/10', this.ndsDesktopPadHidden);
+    });
+
+    // Automatic Orientation & Viewport Reflow Listeners (Portrait <-> Landscape Auto-Switch)
+    const scheduleOrientationSync = () => {
+      this.syncNdsViewportLayout(true);
+      if (this.ndsOrientationTimer !== null) {
+        window.clearTimeout(this.ndsOrientationTimer);
+      }
+      this.ndsOrientationTimer = window.setTimeout(() => {
+        this.ndsOrientationTimer = null;
+        this.syncNdsViewportLayout(true);
+      }, 120);
+    };
+
+    window.addEventListener('resize', scheduleOrientationSync);
+    window.addEventListener('orientationchange', scheduleOrientationSync);
+    try {
+      window.screen?.orientation?.addEventListener?.('change', scheduleOrientationSync);
+      window.matchMedia?.('(orientation: landscape)')?.addEventListener?.('change', scheduleOrientationSync);
+    } catch {}
+    window.addEventListener('blur', () => {
+      if (this.activeSystem === 'nds') {
+        this.clearAllNdsButtonStates();
+      }
+    });
+
+    this.refreshNdsKeybindings();
+    this.syncNdsViewportLayout(false);
 
     // Nokia Keypad Interactive Buttons: down/up events & tactile click tone
     document.querySelectorAll('.nokia-btn').forEach((btn) => {

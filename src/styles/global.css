@@ -525,34 +525,1034 @@ body {
 }
 
 /* ==========================================================================
-   Nintendo DS Dual-Screen Frame Sizing Modes
+   Nintendo DS Dual-Screen Frame, DraStic Mobile & Desktop PC Controllers
    ========================================================================== */
-#nds-screen-frame.nds-layout-vertical {
-  aspect-ratio: 2 / 3;
-  height: min(68dvh, 720px);
-  width: auto;
-  max-width: 100%;
+
+/* Slim mobile header & edge-to-edge theater when playing NDS on Mobile */
+#player-modal.nds-mobile-active > header {
+  height: 42px !important;
+  padding-left: 8px !important;
+  padding-right: 8px !important;
+  background-color: #08080a !important;
+  border-bottom-color: rgba(255, 255, 255, 0.08) !important;
 }
 
-@media (max-width: 640px) {
-  #nds-screen-frame.nds-layout-vertical {
-    height: min(56dvh, 520px);
-    width: min(94vw, calc(min(56dvh, 520px) * 2 / 3));
+#player-modal.nds-mobile-active > header .hud-btn {
+  padding: 4px 8px !important;
+  font-size: 11px !important;
+  gap: 4px !important;
+}
+
+#player-modal.nds-mobile-active #viewport-container {
+  padding: 0 !important;
+}
+
+#player-modal.nds-mobile-active > header #player-system-badge,
+#player-modal.nds-mobile-active > header #capture-screenshot-btn,
+#player-modal.nds-mobile-active > header #record-clip-btn,
+#player-modal.nds-mobile-active > header #toggle-crt-btn {
+  display: none !important;
+}
+
+#player-modal.nds-mobile-active > header #open-modal-controls-btn span,
+#player-modal.nds-mobile-active > header #restart-game-btn span,
+#player-modal.nds-mobile-active > header #toggle-audio-btn span,
+#player-modal.nds-mobile-active > header #toggle-fullscreen-btn span,
+#player-modal.nds-mobile-active > header #save-state-btn span,
+#player-modal.nds-mobile-active > header #load-state-btn span {
+  display: none !important;
+}
+
+#player-modal.nds-mobile-active > header #speed-down-btn,
+#player-modal.nds-mobile-active > header #speed-up-btn {
+  display: none !important;
+}
+
+#player-modal.nds-mobile-active > header #speed-toggle-btn {
+  padding-left: 6px !important;
+  padding-right: 6px !important;
+  font-size: 11px !important;
+}
+
+#player-modal.nds-mobile-active > header #player-game-title {
+  max-width: 115px !important;
+  font-size: 12px !important;
+}
+
+@media (orientation: landscape) {
+  #player-modal.nds-mobile-active > header {
+    height: 36px !important;
   }
+  #player-modal.nds-mobile-active > header .hud-btn {
+    padding: 3px 7px !important;
+    font-size: 10px !important;
+  }
+  #player-modal.nds-mobile-active > header #player-game-title {
+    max-width: 220px !important;
+  }
+  #player-modal.nds-mobile-active #speed-control-group button {
+    height: 22px !important;
+  }
+}
+
+/* Base Stage */
+#nds-stage {
+  width: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+}
+
+/* Screen frame baseline & aspect ratios */
+#nds-screen-frame {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+}
+
+#nds-screen-frame.nds-layout-vertical {
+  aspect-ratio: 2 / 3;
 }
 
 #nds-screen-frame.nds-layout-horizontal {
   aspect-ratio: 8 / 3;
-  width: min(94vw, 1080px);
-  height: auto;
-  max-height: 70dvh;
 }
 
 #nds-screen-frame.nds-layout-single {
   aspect-ratio: 4 / 3;
-  width: min(92vw, 760px);
+}
+
+/* ==========================================================================
+   1. DESKTOP PC MODE (Mobile controller strictly hidden; Authentic DS Deck)
+   ========================================================================== */
+#nds-console-screen[data-nds-mode="desktop"] {
+  max-width: 1280px;
+  padding: 10px 16px 12px;
+  gap: 6px;
+}
+
+#nds-console-screen[data-nds-mode="desktop"] #nds-m-left,
+#nds-console-screen[data-nds-mode="desktop"] #nds-m-utility,
+#nds-console-screen[data-nds-mode="desktop"] #nds-m-right {
+  display: none !important;
+}
+
+#nds-console-screen[data-nds-mode="desktop"] #nds-stage {
+  grid-template-columns: 184px auto 184px;
+  grid-template-rows: minmax(0, 1fr);
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+}
+
+#nds-console-screen[data-nds-mode="desktop"] #nds-pc-left {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+#nds-console-screen[data-nds-mode="desktop"] #nds-screen-frame {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+#nds-console-screen[data-nds-mode="desktop"] #nds-pc-right {
+  grid-column: 3;
+  grid-row: 1;
+}
+
+#nds-console-screen[data-nds-mode="desktop"] #nds-screen-frame.nds-layout-vertical {
+  height: min(69dvh, 700px);
+  width: auto;
+  max-width: min(56vw, 480px);
+}
+
+#nds-console-screen[data-nds-mode="desktop"] #nds-screen-frame.nds-layout-horizontal {
+  width: min(90vw, 1020px);
   height: auto;
-  max-height: 70dvh;
+  max-height: 52dvh;
+}
+
+#nds-console-screen[data-nds-mode="desktop"] #nds-screen-frame.nds-layout-single {
+  width: min(74vw, 660px);
+  height: auto;
+  max-height: 54dvh;
+}
+
+/* Desktop wide layouts (Side-by-Side / Single Screen): move wings to unified bottom deck */
+#nds-console-screen[data-nds-mode="desktop"][data-nds-wide="true"] #nds-stage {
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 12px 16px;
+  align-items: center;
+}
+
+#nds-console-screen[data-nds-mode="desktop"][data-nds-wide="true"] #nds-screen-frame {
+  grid-column: 1 / 3;
+  grid-row: 1;
+  justify-self: center;
+}
+
+#nds-console-screen[data-nds-mode="desktop"][data-nds-wide="true"] #nds-pc-left {
+  grid-column: 1;
+  grid-row: 2;
+  justify-self: end;
+  flex-direction: row;
+  align-items: center;
+  width: auto;
+  padding: 10px 16px;
+  gap: 14px;
+}
+
+#nds-console-screen[data-nds-mode="desktop"][data-nds-wide="true"] #nds-pc-right {
+  grid-column: 2;
+  grid-row: 2;
+  justify-self: start;
+  flex-direction: row;
+  align-items: center;
+  width: auto;
+  padding: 10px 16px;
+  gap: 14px;
+}
+
+#nds-console-screen[data-nds-mode="desktop"][data-nds-wide="true"] .nds-pc-wing-header {
+  display: none;
+}
+
+#nds-console-screen[data-nds-mode="desktop"][data-nds-wide="true"] .nds-pc-shoulder {
+  width: 78px;
+  flex-shrink: 0;
+}
+
+#nds-console-screen[data-nds-mode="desktop"][data-nds-wide="true"] .nds-pc-dpad,
+#nds-console-screen[data-nds-mode="desktop"][data-nds-wide="true"] .nds-pc-abxy {
+  flex-shrink: 0;
+}
+
+#nds-console-screen[data-nds-mode="desktop"][data-nds-wide="true"] .nds-pc-system-pill {
+  width: auto;
+  min-width: 118px;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+#nds-console-screen[data-nds-mode="desktop"][data-nds-wide="true"] .nds-pc-right-footer {
+  width: auto;
+  min-width: 138px;
+  flex-shrink: 0;
+}
+
+/* Optional Desktop Deck Collapse */
+#nds-console-screen[data-nds-mode="desktop"][data-pc-pad-hidden="true"] #nds-pc-left,
+#nds-console-screen[data-nds-mode="desktop"][data-pc-pad-hidden="true"] #nds-pc-right {
+  display: none !important;
+}
+
+#nds-console-screen[data-nds-mode="desktop"][data-pc-pad-hidden="true"] #nds-stage {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+#nds-console-screen[data-nds-mode="desktop"][data-pc-pad-hidden="true"] #nds-screen-frame {
+  grid-column: 1;
+  justify-self: center;
+}
+
+#nds-console-screen[data-nds-mode="desktop"][data-pc-pad-hidden="true"] #nds-screen-frame.nds-layout-vertical {
+  height: min(74dvh, 750px);
+}
+
+#nds-console-screen[data-nds-mode="desktop"][data-pc-pad-hidden="true"] #nds-screen-frame.nds-layout-horizontal,
+#nds-console-screen[data-nds-mode="desktop"][data-pc-pad-hidden="true"] #nds-screen-frame.nds-layout-single {
+  max-height: 74dvh;
+}
+
+/* Desktop Nintendo DS Lite Hardware Wing Aesthetics */
+.nds-pc-wing {
+  width: 184px;
+  background: linear-gradient(180deg, #1b1b1f 0%, #121215 100%);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-radius: 18px;
+  padding: 14px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 16px 36px rgba(0, 0, 0, 0.65);
+}
+
+.nds-pc-wing-header {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 2px;
+}
+
+.nds-pc-brand {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: #737373;
+  text-transform: uppercase;
+}
+
+.nds-pc-led {
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background: #22c55e;
+  box-shadow: 0 0 8px rgba(34, 197, 94, 0.65);
+}
+
+.nds-pc-shoulder {
+  width: 100%;
+  height: 36px;
+  background: linear-gradient(180deg, #2d2d34 0%, #212126 100%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 12px;
+  color: #f3f4f6;
+  cursor: pointer;
+  transition: transform 0.08s ease, background 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+  box-shadow: 0 3px 0 #0a0a0c, inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.nds-pc-shoulder-l {
+  border-radius: 12px 6px 6px 6px;
+}
+
+.nds-pc-shoulder-r {
+  border-radius: 6px 12px 6px 6px;
+}
+
+.nds-pc-btn-label {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.nds-pc-keycap,
+.nds-pc-keycap-mini,
+.nds-pc-keycap-face {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-weight: 600;
+  color: #9ca3af;
+  background: #101013;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 4px;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.nds-pc-keycap {
+  font-size: 10px;
+  padding: 3px 6px;
+}
+
+.nds-pc-keycap-mini {
+  font-size: 8.5px;
+  padding: 1.5px 3.5px;
+}
+
+.nds-pc-keycap-face {
+  position: absolute;
+  bottom: -4px;
+  right: -4px;
+  font-size: 8.5px;
+  padding: 1.5px 4px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.7);
+}
+
+/* Desktop Cross D-Pad */
+.nds-pc-dpad {
+  width: 118px;
+  height: 118px;
+  border-radius: 9999px;
+  background: radial-gradient(circle at center, #0d0d10 0%, #141418 72%, #1b1b20 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: inset 0 4px 10px rgba(0, 0, 0, 0.8);
+}
+
+.nds-pc-dpad-cross {
+  position: relative;
+  width: 98px;
+  height: 98px;
+}
+
+.nds-pc-dpad-arm {
+  position: absolute;
+  width: 32px;
+  height: 34px;
+  background: linear-gradient(180deg, #2d2d33 0%, #202025 100%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  color: #d1d5db;
+  cursor: pointer;
+  transition: transform 0.07s ease, background 0.1s ease, border-color 0.1s ease;
+}
+
+.nds-pc-dpad-up {
+  top: 0;
+  left: 33px;
+  border-radius: 7px 7px 0 0;
+}
+
+.nds-pc-dpad-down {
+  bottom: 0;
+  left: 33px;
+  border-radius: 0 0 7px 7px;
+  flex-direction: column-reverse;
+}
+
+.nds-pc-dpad-left {
+  left: 0;
+  top: 33px;
+  width: 34px;
+  height: 32px;
+  border-radius: 7px 0 0 7px;
+  flex-direction: row;
+}
+
+.nds-pc-dpad-right {
+  right: 0;
+  top: 33px;
+  width: 34px;
+  height: 32px;
+  border-radius: 0 7px 7px 0;
+  flex-direction: row-reverse;
+}
+
+.nds-pc-dpad-pivot {
+  position: absolute;
+  left: 33px;
+  top: 33px;
+  width: 32px;
+  height: 32px;
+  background: #232329;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.nds-pc-dpad-dimple {
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: #17171b;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.85);
+}
+
+.nds-pc-arrow {
+  font-size: 9px;
+  line-height: 1;
+}
+
+/* Desktop ABXY Diamond */
+.nds-pc-abxy {
+  position: relative;
+  width: 122px;
+  height: 118px;
+}
+
+.nds-pc-face {
+  position: absolute;
+  width: 38px;
+  height: 38px;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 35% 30%, #34343c 0%, #1f1f24 72%, #18181c 100%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 3px 0 #0a0a0c, inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.07s ease, border-color 0.1s ease, box-shadow 0.1s ease;
+}
+
+.nds-pc-face-x { top: 0; left: 50%; transform: translateX(-50%); }
+.nds-pc-face-y { left: 2px; top: 50%; transform: translateY(-50%); }
+.nds-pc-face-a { right: 2px; top: 50%; transform: translateY(-50%); }
+.nds-pc-face-b { bottom: 0; left: 50%; transform: translateX(-50%); }
+
+.nds-pc-face-letter {
+  font-size: 13px;
+  font-weight: 800;
+  color: #f3f4f6;
+}
+
+.nds-pc-face-a .nds-pc-face-letter { color: #60a5fa; }
+.nds-pc-face-b .nds-pc-face-letter { color: #f87171; }
+.nds-pc-face-x .nds-pc-face-letter { color: #34d399; }
+.nds-pc-face-y .nds-pc-face-letter { color: #fbbf24; }
+
+/* Desktop SELECT / START & Aux */
+.nds-pc-system-pill {
+  width: 100%;
+  height: 32px;
+  border-radius: 9999px;
+  background: #222227;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 10px;
+  cursor: pointer;
+  transition: transform 0.07s ease, background 0.1s ease, border-color 0.1s ease;
+}
+
+.nds-pc-pill-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: #404048;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+.nds-pc-pill-text {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #d1d5db;
+}
+
+.nds-pc-right-footer {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.nds-pc-aux-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.nds-pc-aux-btn {
+  height: 28px;
+  border-radius: 7px;
+  background: #232328;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #d1d5db;
+  font-size: 10px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 5px;
+  cursor: pointer;
+  transition: background 0.1s ease, border-color 0.1s ease;
+}
+
+.nds-pc-btn:hover,
+.nds-pc-aux-btn:hover {
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+/* Active Keyboard / Mouse / Gamepad Press Highlight on Desktop PC Controller */
+.nds-pc-btn.is-pressed,
+.nds-pc-btn:active {
+  background: linear-gradient(180deg, #0075ff 0%, #0058c4 100%) !important;
+  border-color: #60a5fa !important;
+  color: #ffffff !important;
+  box-shadow: 0 0 14px rgba(0, 117, 255, 0.45) !important;
+}
+
+.nds-pc-face-x.is-pressed,
+.nds-pc-face-b.is-pressed { transform: translateX(-50%) scale(0.93); }
+.nds-pc-face-y.is-pressed,
+.nds-pc-face-a.is-pressed { transform: translateY(-50%) scale(0.93); }
+.nds-pc-shoulder.is-pressed,
+.nds-pc-system-pill.is-pressed { transform: translateY(1px); }
+
+.nds-pc-btn.is-pressed .nds-pc-face-letter {
+  color: #ffffff !important;
+}
+
+.nds-pc-btn.is-pressed .nds-pc-keycap,
+.nds-pc-btn.is-pressed .nds-pc-keycap-mini,
+.nds-pc-btn.is-pressed .nds-pc-keycap-face {
+  background: rgba(0, 0, 0, 0.55);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.4);
+}
+
+/* ==========================================================================
+   2. MOBILE AUTHENTIC DRASTIC-STYLE TOUCHSCREEN CONTROLLER (PORTRAIT + LANDSCAPE)
+   ========================================================================== */
+#nds-console-screen[data-nds-mode="mobile-portrait"],
+#nds-console-screen[data-nds-mode="mobile-landscape"] {
+  max-width: 100%;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  gap: 0;
+  background: #000000;
+}
+
+#nds-console-screen[data-nds-mode="mobile-portrait"] #nds-controls-bar,
+#nds-console-screen[data-nds-mode="mobile-portrait"] #nds-pc-left,
+#nds-console-screen[data-nds-mode="mobile-portrait"] #nds-pc-right,
+#nds-console-screen[data-nds-mode="mobile-portrait"] #nds-desktop-hint,
+#nds-console-screen[data-nds-mode="mobile-landscape"] #nds-controls-bar,
+#nds-console-screen[data-nds-mode="mobile-landscape"] #nds-pc-left,
+#nds-console-screen[data-nds-mode="mobile-landscape"] #nds-pc-right,
+#nds-console-screen[data-nds-mode="mobile-landscape"] #nds-desktop-hint {
+  display: none !important;
+}
+
+/* --- Mobile Portrait (matches DraStic DS screenshots 1:1) --- */
+#nds-console-screen[data-nds-mode="mobile-portrait"] #nds-stage {
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: minmax(0, 1fr) auto;
+  width: 100%;
+  height: 100%;
+  align-items: stretch;
+  justify-items: center;
+}
+
+#nds-console-screen[data-nds-mode="mobile-portrait"] #nds-screen-frame {
+  grid-column: 1 / 3;
+  grid-row: 1;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: #000000;
+  box-shadow: none;
+  aspect-ratio: auto !important;
+}
+
+#nds-console-screen[data-nds-mode="mobile-portrait"] #nds-frame {
+  border-radius: 0;
+}
+
+#nds-console-screen[data-nds-mode="mobile-portrait"] #nds-m-left {
+  grid-column: 1;
+  grid-row: 2;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 6px 6px calc(10px + env(safe-area-inset-bottom, 0px)) 12px;
+  gap: 4px;
+}
+
+#nds-console-screen[data-nds-mode="mobile-portrait"] #nds-m-right {
+  grid-column: 2;
+  grid-row: 2;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-end;
+  padding: 6px 12px calc(10px + env(safe-area-inset-bottom, 0px)) 6px;
+  gap: 4px;
+}
+
+#nds-console-screen[data-nds-mode="mobile-portrait"] #nds-m-utility {
+  grid-column: 1 / 3;
+  grid-row: 2;
+  justify-self: center;
+  align-self: start;
+  margin-top: 6px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+#nds-console-screen[data-nds-mode="mobile-portrait"] .nds-m-dpad {
+  width: 122px;
+  height: 122px;
+}
+
+#nds-console-screen[data-nds-mode="mobile-portrait"] .nds-m-abxy {
+  width: 128px;
+  height: 120px;
+}
+
+#nds-console-screen[data-nds-mode="mobile-portrait"] .nds-m-face {
+  width: 42px;
+  height: 42px;
+  font-size: 16px;
+}
+
+#nds-console-screen[data-nds-mode="mobile-portrait"] .nds-m-sysbtn {
+  width: 39px;
+  height: 39px;
+  font-size: 8px;
+}
+
+#nds-console-screen[data-nds-mode="mobile-portrait"] .nds-m-select {
+  align-self: flex-end;
+  margin-right: 4px;
+  margin-top: -6px;
+}
+
+#nds-console-screen[data-nds-mode="mobile-portrait"] .nds-m-start {
+  align-self: flex-start;
+  margin-left: 4px;
+  margin-top: -6px;
+}
+
+/* --- Mobile Landscape (Auto-rotates to ergonomic DS side-wings) --- */
+#nds-console-screen[data-nds-mode="mobile-landscape"] #nds-stage {
+  grid-template-columns: minmax(128px, 148px) minmax(0, 1fr) minmax(128px, 148px);
+  grid-template-rows: minmax(0, 1fr) auto;
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  justify-items: center;
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+#nds-console-screen[data-nds-mode="mobile-landscape"] #nds-m-left {
+  grid-column: 1;
+  grid-row: 1 / 3;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px)) 10px;
+}
+
+#nds-console-screen[data-nds-mode="mobile-landscape"] .nds-m-shoulder-l {
+  align-self: flex-start;
+}
+
+#nds-console-screen[data-nds-mode="mobile-landscape"] .nds-m-select {
+  align-self: flex-end;
+}
+
+#nds-console-screen[data-nds-mode="mobile-landscape"] #nds-screen-frame {
+  grid-column: 2;
+  grid-row: 1;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  padding: 4px 2px 2px;
+  border: 0;
+  border-radius: 0;
+  background: #000000;
+  box-shadow: none;
+  aspect-ratio: auto !important;
+}
+
+#nds-console-screen[data-nds-mode="mobile-landscape"] #nds-frame {
+  border-radius: 4px;
+}
+
+#nds-console-screen[data-nds-mode="mobile-landscape"] #nds-m-utility {
+  grid-column: 2;
+  grid-row: 2;
+  justify-self: center;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0 calc(5px + env(safe-area-inset-bottom, 0px));
+}
+
+#nds-console-screen[data-nds-mode="mobile-landscape"] #nds-m-right {
+  grid-column: 3;
+  grid-row: 1 / 3;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 10px calc(6px + env(safe-area-inset-bottom, 0px)) 6px;
+}
+
+#nds-console-screen[data-nds-mode="mobile-landscape"] .nds-m-shoulder-r {
+  align-self: flex-end;
+}
+
+#nds-console-screen[data-nds-mode="mobile-landscape"] .nds-m-start {
+  align-self: flex-start;
+}
+
+/* --- DraStic Controller Visual Components (Shared by Portrait & Landscape) --- */
+.nds-m-cluster {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.nds-m-shoulder {
+  position: relative;
+  width: 58px;
+  height: 42px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  touch-action: none;
+  transition: transform 0.06s ease, filter 0.08s ease;
+}
+
+.nds-m-shoulder-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.nds-m-shoulder-svg path {
+  fill: #949499;
+  transition: fill 0.08s ease;
+}
+
+.nds-m-shoulder-text {
+  position: absolute;
+  top: 40%;
+  transform: translate(-50%, -50%);
+  font-size: 19px;
+  font-weight: 900;
+  color: #050505;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.nds-m-shoulder-text-l { left: 36%; }
+.nds-m-shoulder-text-r { left: 64%; }
+
+.nds-m-shoulder.is-pressed {
+  transform: scale(0.93);
+}
+
+.nds-m-shoulder.is-pressed .nds-m-shoulder-svg path {
+  fill: #e5e7eb;
+}
+
+/* 4 Rounded-Square DraStic Utility Buttons */
+.nds-m-util-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 7px;
+  border: 1.5px solid #7c7c82;
+  background: rgba(12, 12, 14, 0.92);
+  color: #9a9aa0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  touch-action: none;
+  transition: transform 0.08s ease, border-color 0.1s ease, color 0.1s ease, background 0.1s ease;
+}
+
+.nds-m-util-svg {
+  width: 20px;
+  height: 20px;
+}
+
+.nds-m-util-btn:active,
+.nds-m-util-btn.is-pressed {
+  transform: scale(0.92);
+  border-color: #ffffff;
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.nds-m-util-btn.is-active-toggle {
+  border-color: #0075ff;
+  color: #60a5fa;
+  background: rgba(0, 117, 255, 0.2);
+}
+
+/* Unified Outlined Cross D-Pad */
+.nds-m-dpad {
+  width: 132px;
+  height: 132px;
+  touch-action: none;
+  cursor: pointer;
+  position: relative;
+}
+
+.nds-m-dpad-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.nds-m-dpad-body {
+  fill: rgba(12, 12, 14, 0.72);
+  stroke: #949499;
+  stroke-width: 3.2;
+  stroke-linejoin: round;
+}
+
+.nds-m-dpad-tri {
+  fill: #949499;
+  transition: fill 0.06s ease;
+}
+
+.nds-m-dpad-tri.is-active {
+  fill: #ffffff;
+}
+
+.nds-m-dpad-ring {
+  fill: none;
+  stroke: #949499;
+  stroke-width: 2.8;
+}
+
+/* X / Y / A / B Diamond */
+.nds-m-abxy {
+  position: relative;
+  width: 136px;
+  height: 128px;
+  touch-action: none;
+}
+
+.nds-m-face {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  border-radius: 9999px;
+  border: 2.8px solid #949499;
+  background: rgba(12, 12, 14, 0.78);
+  color: #9a9aa0;
+  font-size: 17px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  touch-action: none;
+  transition: transform 0.06s ease, border-color 0.08s ease, color 0.08s ease, background 0.08s ease;
+}
+
+.nds-m-face-x { top: 0; left: 50%; transform: translateX(-50%); }
+.nds-m-face-y { left: 0; top: 50%; transform: translateY(-50%); }
+.nds-m-face-a { right: 0; top: 50%; transform: translateY(-50%); }
+.nds-m-face-b { bottom: 0; left: 50%; transform: translateX(-50%); }
+
+.nds-m-face.is-pressed {
+  border-color: #ffffff;
+  color: #ffffff;
+  background: rgba(0, 117, 255, 0.28);
+}
+
+.nds-m-face-x.is-pressed,
+.nds-m-face-b.is-pressed { transform: translateX(-50%) scale(0.92); }
+.nds-m-face-y.is-pressed,
+.nds-m-face-a.is-pressed { transform: translateY(-50%) scale(0.92); }
+
+/* Circular SELECT / START Buttons */
+.nds-m-sysbtn {
+  width: 42px;
+  height: 42px;
+  border-radius: 9999px;
+  border: 1.8px solid #828288;
+  background: rgba(12, 12, 14, 0.85);
+  color: #9a9aa0;
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  touch-action: none;
+  transition: transform 0.06s ease, border-color 0.08s ease, color 0.08s ease, background 0.08s ease;
+}
+
+.nds-m-sysbtn.is-pressed {
+  transform: scale(0.92);
+  border-color: #ffffff;
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+/* Compact adjustments for smaller mobile screens & landscape phones */
+@media (max-width: 370px) and (orientation: portrait) {
+  .nds-m-dpad { width: 116px; height: 116px; }
+  .nds-m-abxy { width: 120px; height: 114px; }
+  .nds-m-face { width: 40px; height: 40px; font-size: 15px; }
+  .nds-m-util-btn { width: 32px; height: 32px; }
+  .nds-m-util-svg { width: 17px; height: 17px; }
+  .nds-m-shoulder { width: 52px; height: 38px; }
+  .nds-m-shoulder-text { font-size: 17px; }
+}
+
+@media (max-height: 700px) and (orientation: portrait) {
+  .nds-m-dpad { width: 120px; height: 120px; }
+  .nds-m-abxy { width: 124px; height: 118px; }
+  .nds-m-face { width: 40px; height: 40px; font-size: 15px; }
+  .nds-m-sysbtn { width: 38px; height: 38px; font-size: 8px; }
+  .nds-m-shoulder { width: 52px; height: 38px; }
+}
+
+#nds-console-screen[data-nds-mode="mobile-landscape"] .nds-m-dpad {
+  width: 118px;
+  height: 118px;
+}
+
+#nds-console-screen[data-nds-mode="mobile-landscape"] .nds-m-abxy {
+  width: 122px;
+  height: 116px;
+}
+
+#nds-console-screen[data-nds-mode="mobile-landscape"] .nds-m-face {
+  width: 40px;
+  height: 40px;
+  font-size: 15px;
+}
+
+#nds-console-screen[data-nds-mode="mobile-landscape"] .nds-m-shoulder {
+  width: 52px;
+  height: 36px;
+}
+
+#nds-console-screen[data-nds-mode="mobile-landscape"] .nds-m-shoulder-text {
+  font-size: 16px;
+}
+
+#nds-console-screen[data-nds-mode="mobile-landscape"] .nds-m-sysbtn {
+  width: 38px;
+  height: 38px;
+  font-size: 7.8px;
+}
+
+#nds-console-screen[data-nds-mode="mobile-landscape"] .nds-m-util-btn {
+  width: 33px;
+  height: 33px;
+}
+
+#nds-console-screen[data-nds-mode="mobile-landscape"] .nds-m-util-svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* Keep toast away from bottom mobile touch controls when NDS mobile mode is active */
+#retro-toast.nds-mobile-toast {
+  top: 46px !important;
+  bottom: auto !important;
+  right: 8px !important;
 }
 
 
