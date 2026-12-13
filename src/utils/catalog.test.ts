@@ -27,6 +27,15 @@ test('catalog contains valid Nintendo DS and Java (J2ME) games with unique IDs a
   assert.equal(dscraft.requiresRom, false);
   assert.equal(dscraft.romUrl, '/games/nds/ds-craft.nds');
 
+  const gta = allGames.find((g) => g.id === 'gta-chinatown-wars-nds');
+  assert.ok(gta, 'gta-chinatown-wars-nds should exist');
+  assert.equal(gta.system, 'nds');
+  assert.equal(gta.requiresRom, false);
+  assert.ok(
+    gta.romUrl && gta.romUrl.includes('grand-theft-auto-chinatown-wars-europe') && gta.romUrl.endsWith('.zip'),
+    'gta-chinatown-wars-nds should point to Archive.org ZIP ROM URL'
+  );
+
   const bounce = allGames.find((g) => g.id === 'bounce-tales');
   assert.ok(bounce, 'bounce-tales should exist');
   assert.equal(bounce.coverImage, '/images/covers/java/bounce-tales.jpg');

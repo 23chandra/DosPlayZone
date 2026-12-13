@@ -211,6 +211,7 @@ export function getHomepageCuration(games: readonly GameItem[]): HomepageCuratio
   const ndsInstantPool = games.filter((g) => g.system === 'nds' && !g.requiresRom);
   const ndsSpotlight = pickByIds(
     [
+      'gta-chinatown-wars-nds',
       'ds-craft-nds',
       'aperture-science-ds',
       'parking-rampage-ds',
@@ -218,7 +219,6 @@ export function getHomepageCuration(games: readonly GameItem[]): HomepageCuratio
       'flappy-bird-ds',
       'blimp-chicken-ds',
       'white-space-ds',
-      'tic-tac-ds',
     ],
     ndsInstantPool,
     usedPrimary,

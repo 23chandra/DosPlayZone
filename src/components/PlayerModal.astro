@@ -1,5 +1,9 @@
 ---
 // PlayerModal.astro - Morphic Design System Compliant (Java J2ME Nokia Mobile Player)
+import { ndsGames } from '../data/index';
+
+const instantNdsCount = ndsGames.filter((g) => !g.requiresRom).length;
+
 const nokiaKeys = [
   { key: '1', sub: '.,' },
   { key: '2', sub: 'abc' },
@@ -437,7 +441,7 @@ const nokiaKeys = [
                 id="nds-browse-instant-link"
                 class="w-full sm:w-auto px-4 py-2.5 rounded-[7px] bg-[#292929] hover:bg-[#333333] text-[#ffffff] text-[13px] font-medium border border-white/10 transition-colors"
               >
-                All Instant-Play NDS (10)
+                All Instant-Play NDS ({instantNdsCount})
               </a>
             </div>
 

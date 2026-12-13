@@ -915,82 +915,9 @@ class EmulatorManager {
     if (progressDetail) progressDetail.textContent = 'Resolving NDS ROM...';
     if (progressBytes) progressBytes.textContent = 'Initializing...';
 
-    // 1. Resolve ROM File / Blob (always ensure a proper .nds / .zip / .7z File name for RetroArch)
-    let romData: File | null = null;
-    const ensureFileWithExt = (blobOrFile: Blob | File, fallbackName: string): File => {
-      if (blobOrFile instanceof File && /\.(nds|zip|7z|rar)$/i.test(blobOrFile.name)) {
-        return blobOrFile;
-      }
-      const cleanStem = (fallbackName || 'game').replace(/[^a-zA-Z0-9._-]+/g, '_');
-      const finalName = /\.(nds|zip|7z|rar)$/i.test(cleanStem) ? cleanStem : `${cleanStem}.nds`;
-      return new File([blobOrFile], finalName, { type: 'application/octet-stream' });
-    };
-
-    if (options.fileOrUrl instanceof File || options.fileOrUrl instanceof Blob) {
-      romData = ensureFileWithExt(options.fileOrUrl, options.title);
-    } else if (options.gameId) {
-      const cached = await getCachedNdsRom(options.gameId);
-      if (cached && cached.blob) {
-        romData = ensureFileWithExt(cached.blob, cached.fileName || options.gameId);
-        if (progressDetail) progressDetail.textContent = `Loaded cached ROM (${cached.fileName})`;
-      }
-    }
-
-    if (!romData && options.romUrl) {
-      try {
-        if (progressDetail) progressDetail.textContent = `Downloading ${options.title}...`;
-        const response = await fetch(options.romUrl);
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const urlFileName = options.romUrl.split('/').pop()?.split('?')[0] || `${options.gameId || 'game'}.nds`;
-        const totalBytes = Number(response.headers.get('content-length')) || 0;
-        let loadedBytes = 0;
-        if (response.body && totalBytes > 0) {
-          const reader = response.body.getReader();
-          const chunks: Uint8Array[] = [];
-          while (true) {
-            const { done, value } = await reader.read();
-            if (done) break;
-            if (value) {
-              chunks.push(value);
-              loadedBytes += value.length;
-              const pct = Math.min(95, Math.round((loadedBytes / totalBytes) * 100));
-              if (progressBar) progressBar.style.width = `${pct}%`;
-              if (progressPct) progressPct.textContent = `${pct}%`;
-              if (progressBytes) {
-                progressBytes.textContent = `${(loadedBytes / (1024 * 1024)).toFixed(2)} MB / ${(totalBytes / (1024 * 1024)).toFixed(2)} MB`;
-              }
-            }
-          }
-          const merged = new Uint8Array(loadedBytes);
-          let offset = 0;
-          for (const chunk of chunks) {
-            merged.set(chunk, offset);
-            offset += chunk.length;
-          }
-          romData = ensureFileWithExt(new Blob([merged.buffer]), urlFileName);
-        } else {
-          const buf = await response.arrayBuffer();
-          romData = ensureFileWithExt(new Blob([buf]), urlFileName);
-        }
-      } catch (err) {
-        console.warn('[DosPlayZone] Could not download NDS ROM URL:', err);
-        this.showToast('Could not fetch remote ROM — select a local .nds file');
-        this.showNdsRomOverlay(options);
-        return;
-      }
-    }
-
-    if (!romData) {
-      this.showNdsRomOverlay(options);
-      return;
-    }
-
-    // 2. Wire Iframe Boot & Message Bridge
-    if (progressBar) progressBar.style.width = '100%';
-    if (progressPct) progressPct.textContent = '100%';
-    if (progressDetail) progressDetail.textContent = 'Compiling WebAssembly Core...';
-
-    const cleanup = async () => {
+    const abortController = new AbortController();
+    let activeCleanup = async () => {
+      abortController.abort();
       if (this.ndsMessageListener) {
         window.removeEventListener('message', this.ndsMessageListener);
         this.ndsMessageListener = null;
@@ -1005,9 +932,140 @@ class EmulatorManager {
 
     this.currentRunner = {
       system: 'nds',
-      stop: cleanup,
-      exit: cleanup,
+      stop: async () => activeCleanup(),
+      exit: async () => activeCleanup(),
     };
+
+    // 1. Resolve ROM File / Blob (always ensure a proper .nds / .zip / .7z File name for RetroArch)
+    let romData: File | null = null;
+    const ensureFileWithExt = (blobOrFile: Blob | File, fallbackName: string): File => {
+      if (blobOrFile instanceof File && /\.(nds|zip|7z|rar)$/i.test(blobOrFile.name)) {
+        return blobOrFile;
+      }
+      const cleanStem = (fallbackName || 'game').replace(/[^a-zA-Z0-9._-]+/g, '_');
+      const finalName = /\.(nds|zip|7z|rar)$/i.test(cleanStem) ? cleanStem : `${cleanStem}.nds`;
+      return new File([blobOrFile], finalName, { type: 'application/octet-stream' });
+    };
+
+    const resolveRemoteNdsUrl = (rawUrl: string): string => {
+      const archiveMatch = rawUrl.match(/^https?:\/\/archive\.org\/download\/([^/]+)\/(.+)$/i);
+      if (archiveMatch) {
+        return `https://cors.archive.org/cors/${archiveMatch[1]}/${archiveMatch[2]}`;
+      }
+      return rawUrl;
+    };
+
+    if (options.fileOrUrl instanceof File || options.fileOrUrl instanceof Blob) {
+      romData = ensureFileWithExt(options.fileOrUrl, options.title);
+    } else if (options.gameId) {
+      const cached = await getCachedNdsRom(options.gameId);
+      if (cached && cached.blob) {
+        romData = ensureFileWithExt(cached.blob, cached.fileName || options.gameId);
+        if (progressDetail) progressDetail.textContent = `Loaded cached ROM (${cached.fileName})`;
+        if (progressBytes) {
+          progressBytes.textContent = `${(cached.blob.size / (1024 * 1024)).toFixed(2)} MB (Browser Cache)`;
+        }
+      }
+    }
+
+    if (!romData && options.romUrl) {
+      const fetchUrl = resolveRemoteNdsUrl(options.romUrl);
+      const isRemoteUrl = /^https?:\/\//i.test(fetchUrl);
+      try {
+        if (progressDetail) progressDetail.textContent = `Downloading ${options.title} to browser...`;
+        const response = await fetch(fetchUrl, { signal: abortController.signal });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+        const rawTail = fetchUrl.split('/').pop()?.split('?')[0] || `${options.gameId || 'game'}.nds`;
+        let urlFileName = rawTail;
+        try {
+          urlFileName = decodeURIComponent(rawTail);
+        } catch {}
+
+        const totalBytes = Number(response.headers.get('content-length')) || 0;
+        let loadedBytes = 0;
+        if (response.body) {
+          const reader = response.body.getReader();
+          const chunks: Uint8Array[] = [];
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            if (value) {
+              chunks.push(value);
+              loadedBytes += value.length;
+              const pct = totalBytes > 0
+                ? Math.min(95, Math.round((loadedBytes / totalBytes) * 100))
+                : Math.min(90, 15 + Math.round(loadedBytes / (1024 * 1024)));
+              if (progressBar) progressBar.style.width = `${pct}%`;
+              if (progressPct) progressPct.textContent = totalBytes > 0 ? `${pct}%` : `${(loadedBytes / (1024 * 1024)).toFixed(1)} MB`;
+              if (progressBytes) {
+                progressBytes.textContent = totalBytes > 0
+                  ? `${(loadedBytes / (1024 * 1024)).toFixed(2)} MB / ${(totalBytes / (1024 * 1024)).toFixed(2)} MB`
+                  : `${(loadedBytes / (1024 * 1024)).toFixed(2)} MB downloaded`;
+              }
+            }
+          }
+          const merged = new Uint8Array(loadedBytes);
+          let offset = 0;
+          for (const chunk of chunks) {
+            merged.set(chunk, offset);
+            offset += chunk.length;
+          }
+          romData = ensureFileWithExt(new Blob([merged.buffer]), urlFileName);
+        } else {
+          const buf = await response.arrayBuffer();
+          romData = ensureFileWithExt(new Blob([buf]), urlFileName);
+        }
+
+        if (abortController.signal.aborted || this.activeSystem !== 'nds') {
+          return;
+        }
+
+        if (isRemoteUrl && options.gameId && romData) {
+          if (progressBar) progressBar.style.width = '98%';
+          if (progressPct) progressPct.textContent = '98%';
+          if (progressDetail) progressDetail.textContent = 'Saving ROM to browser cache...';
+          try {
+            await putCachedNdsRom({
+              gameId: options.gameId,
+              fileName: romData.name,
+              sizeBytes: romData.size,
+              cachedAt: Date.now(),
+              blob: romData,
+            });
+            document.querySelectorAll(`.game-card[data-game-id="${options.gameId}"] .card-status-text`).forEach((statusText) => {
+              statusText.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-[#22c55e]"></span>Cached .NDS Ready';
+              statusText.classList.remove('text-[#999999]', 'text-[#737373]');
+              statusText.classList.add('text-[#22c55e]');
+            });
+          } catch (cacheErr) {
+            console.warn('[DosPlayZone] Could not persist remote NDS ROM in IndexedDB:', cacheErr);
+          }
+        }
+      } catch (err) {
+        if ((err as Error)?.name === 'AbortError' || abortController.signal.aborted) {
+          return;
+        }
+        console.warn('[DosPlayZone] Could not download NDS ROM URL:', err);
+        this.showToast('Could not fetch remote ROM — select a local .nds file');
+        this.showNdsRomOverlay(options);
+        return;
+      }
+    }
+
+    if (abortController.signal.aborted || this.activeSystem !== 'nds') {
+      return;
+    }
+
+    if (!romData) {
+      this.showNdsRomOverlay(options);
+      return;
+    }
+
+    // 2. Wire Iframe Boot & Message Bridge
+    if (progressBar) progressBar.style.width = '100%';
+    if (progressPct) progressPct.textContent = '100%';
+    if (progressDetail) progressDetail.textContent = 'Compiling WebAssembly Core...';
 
     if (!ndsFrame) return;
 
@@ -1033,6 +1091,8 @@ class EmulatorManager {
           },
           window.location.origin
         );
+      } else if (msg.type === 'nds-ready') {
+        loader?.classList.add('hidden');
       } else if (msg.type === 'nds-started') {
         loader?.classList.add('hidden');
         this.showToast(`Active: ${options.title} (${this.ndsCore === 'melonds' ? 'melonDS' : 'DeSmuME 2015'})`);
@@ -1064,7 +1124,7 @@ class EmulatorManager {
       if (this.activeSystem === 'nds') {
         loader?.classList.add('hidden');
       }
-    }, 15000);
+    }, 20000);
   }
 
   public setSpeed(multiplier: number) {
