@@ -55,6 +55,7 @@ export const STORAGE_KEYS = {
   audioVolume: 'dpz_audio_volume',
   ndsCore: 'dpz_nds_core',
   ndsLayout: 'dpz_nds_layout',
+  ndsPerfMode: 'dpz_nds_perf_mode',
 } as const;
 
 export const DEFAULT_KEYBINDINGS: KeyBindingsConfig = {

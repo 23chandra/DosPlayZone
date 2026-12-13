@@ -60,10 +60,123 @@
       let booted = false;
       let activeCore = 'desmume2015';
       let currentLayout = 'top/bottom';
+      let currentPerfMode = 'auto';
+      let romSizeBytes = 0;
       let coreOptionLayoutKey = 'desmume_screens_layout';
       let coreOptionLayoutValues = [];
       let pendingStateRestore = null;
       let activeBindings = null;
+
+      function isMobileBrowser() {
+        return /android|iphone|ipad|ipod|mobile/i.test(navigator.userAgent || '') ||
+          (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+      }
+
+      function resolvePerformanceProfile(mode, sizeBytes, core) {
+        const normalized = ['auto', 'smooth', 'turbo', 'quality'].includes(mode) ? mode : 'auto';
+        const isLargeRom = Number(sizeBytes) >= 32 * 1024 * 1024;
+        const loadToMem = Number(sizeBytes) > 0 && Number(sizeBytes) <= 192 * 1024 * 1024 ? 'enabled' : 'disabled';
+        const mobile = isMobileBrowser();
+
+        if (normalized === 'quality') {
+          return {
+            mode: 'quality',
+            frameskip: '0',
+            advancedTiming: 'enabled',
+            edgeMark: 'enabled',
+            lineHack: 'enabled',
+            loadToMemory: loadToMem,
+            vsync: true,
+            audioLatency: 128,
+            melondsBitrate: 'Automatic',
+            melondsInterp: 'Linear',
+          };
+        }
+
+        if (normalized === 'turbo') {
+          return {
+            mode: 'turbo',
+            frameskip: '2',
+            advancedTiming: 'disabled',
+            edgeMark: 'disabled',
+            lineHack: 'disabled',
+            loadToMemory: loadToMem,
+            vsync: false,
+            audioLatency: 192,
+            melondsBitrate: '10-bit',
+            melondsInterp: 'None',
+          };
+        }
+
+        if (normalized === 'smooth') {
+          return {
+            mode: 'smooth',
+            frameskip: '1',
+            advancedTiming: 'disabled',
+            edgeMark: 'disabled',
+            lineHack: 'disabled',
+            loadToMemory: loadToMem,
+            vsync: false,
+            audioLatency: 160,
+            melondsBitrate: '10-bit',
+            melondsInterp: 'None',
+          };
+        }
+
+        // 'auto': full-frame on lightweight games, automatic frameskip + low-overhead passes for >32MB/60MB+ & mobile
+        return {
+          mode: 'auto',
+          frameskip: isLargeRom || mobile ? '1' : '0',
+          advancedTiming: 'disabled',
+          edgeMark: 'disabled',
+          lineHack: isLargeRom ? 'disabled' : 'enabled',
+          loadToMemory: loadToMem,
+          vsync: false,
+          audioLatency: isLargeRom || mobile ? 144 : 112,
+          melondsBitrate: '10-bit',
+          melondsInterp: 'None',
+        };
+      }
+
+      function applyPerformanceProfile(mode) {
+        currentPerfMode = mode || 'auto';
+        const emu = window.EJS_emulator;
+        const prof = resolvePerformanceProfile(currentPerfMode, romSizeBytes, activeCore);
+        if (!emu || !emu.gameManager) return;
+        const applyVar = (key, val) => {
+          if (typeof emu.changeSettingOption === 'function') {
+            emu.changeSettingOption(key, val, true);
+          }
+          emu.gameManager.setVariable(key, val);
+        };
+        try {
+          if (typeof emu.changeSettingOption === 'function') {
+            emu.changeSettingOption('vsync', prof.vsync ? 'enabled' : 'disabled', true);
+          }
+          if (typeof emu.gameManager.setVSync === 'function') {
+            emu.gameManager.setVSync(Boolean(prof.vsync));
+          }
+          const entries =
+            activeCore === 'melonds'
+              ? [
+                  ['melonds_audio_bitrate', prof.melondsBitrate],
+                  ['melonds_audio_interpolation', prof.melondsInterp],
+                ]
+              : [
+                  ['desmume_internal_resolution', '256x192'],
+                  ['desmume_advanced_timing', prof.advancedTiming],
+                  ['desmume_frameskip', prof.frameskip],
+                  ['desmume_gfx_edgemark', prof.edgeMark],
+                  ['desmume_gfx_linehack', prof.lineHack],
+                  ['desmume_load_to_memory', prof.loadToMemory],
+                ];
+          for (const [key, val] of entries) {
+            applyVar(key, val);
+          }
+        } catch {
+          // ignore if core options aren't ready yet
+        }
+      }
 
       function notifyParent(type, extra) {
         try {
@@ -251,6 +364,11 @@
 
         activeCore = payload.core === 'melonds' ? 'melonds' : 'desmume2015';
         currentLayout = payload.layout || 'top/bottom';
+        currentPerfMode = payload.perfMode || 'auto';
+        romSizeBytes = Number(payload.romSizeBytes || 0);
+        if (!romSizeBytes && payload.romData && typeof payload.romData.size === 'number') {
+          romSizeBytes = payload.romData.size;
+        }
         pendingStateRestore = payload.stateBytes || null;
 
         const dataPath = '/emulators/emulatorjs/data/';
@@ -261,6 +379,8 @@
         } catch {
           hasLocalCore = false;
         }
+
+        const perf = resolvePerformanceProfile(currentPerfMode, romSizeBytes, activeCore);
 
         window.EJS_player = '#game';
         window.EJS_core = activeCore;
@@ -275,7 +395,14 @@
         window.EJS_volume = typeof payload.volume === 'number' ? payload.volume : 1.0;
         window.EJS_hideSettings = false;
         window.EJS_disableLocalStorage = false;
+        window.EJS_CacheLimit = 0;
+        window.EJS_disableAutoLang = true;
         window.EJS_VirtualGamepadSettings = [];
+        window.EJS_retroarchDefaults = {
+          autosave_interval: 300,
+          audio_latency: perf.audioLatency,
+          video_vsync: perf.vsync,
+        };
 
         if (payload.keybindings) {
           activeBindings = payload.keybindings;
@@ -322,14 +449,26 @@
               melonds_screen_layout: defaultLayoutVal,
               melonds_touch_mode: 'Touch',
               melonds_boot_directly: 'enabled',
+              melonds_audio_bitrate: perf.melondsBitrate,
+              melonds_audio_interpolation: perf.melondsInterp,
+              melonds_randomize_mac_address: 'disabled',
+              melonds_dsi_sdcard: 'disabled',
+              vsync: perf.vsync ? 'enabled' : 'disabled',
             }
           : {
+              desmume_internal_resolution: '256x192',
               desmume_screens_layout: defaultLayoutVal,
               desmume_pointer_type: 'touch',
               desmume_pointer_mouse: 'enabled',
+              desmume_pointer_stylus_jitter: 'disabled',
               desmume_screens_gap: '0',
-              desmume_frameskip: '0',
+              desmume_frameskip: perf.frameskip,
+              desmume_advanced_timing: perf.advancedTiming,
+              desmume_load_to_memory: perf.loadToMemory,
+              desmume_gfx_edgemark: perf.edgeMark,
+              desmume_gfx_linehack: perf.lineHack,
               desmume_boot_into_bios: 'disabled',
+              vsync: perf.vsync ? 'enabled' : 'disabled',
             };
 
         if (!hasLocalCore) {
@@ -358,6 +497,10 @@
               }
               discoverLayoutCoreOption();
               applyScreenLayout(currentLayout);
+              applyPerformanceProfile(currentPerfMode);
+              // Drop JS reference to large ROM blob once loaded into core memory
+              window.EJS_gameUrl = null;
+              if (emu.config) emu.config.gameUrl = null;
               if (pendingStateRestore && emu.gameManager) {
                 const bytes = pendingStateRestore instanceof Uint8Array
                   ? pendingStateRestore
@@ -399,6 +542,9 @@
             break;
           case 'nds-set-layout':
             applyScreenLayout(msg.layout);
+            break;
+          case 'nds-set-perf-mode':
+            applyPerformanceProfile(msg.mode);
             break;
           case 'nds-set-volume':
             if (emu && typeof emu.setVolume === 'function') {

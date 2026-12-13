@@ -110,7 +110,9 @@ class EJS_COMPRESSION {
     decompressFile(method, data, updateMsg, fileCbFunc) {
         return new Promise(async callback => {
             const file = await this.getWorkerFile(method);
-            const worker = new Worker(URL.createObjectURL(file));
+            const workerUrl = URL.createObjectURL(file);
+            const worker = new Worker(workerUrl);
+            const cleanup = () => { try { worker.terminate(); } catch {} try { URL.revokeObjectURL(workerUrl); } catch {} };
             const files = {};
             worker.onmessage = (data) => {
                 if (!data.data) return;
@@ -131,6 +133,7 @@ class EJS_COMPRESSION {
                     }
                 }
                 if (data.data.t === 1) {
+                    cleanup();
                     callback(files);
                 }
             }

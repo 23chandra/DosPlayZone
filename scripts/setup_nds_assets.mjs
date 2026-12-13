@@ -56,12 +56,69 @@ function buildEmulatorJsRuntime() {
     copyDirRecursive(path.join(ejsSourceData, dir), path.join(ejsTargetData, dir));
   }
 
+  // Apply DosPlayZone memory/performance patches to copied EmulatorJS sources
+  const loaderPath = path.join(ejsTargetData, 'loader.js');
+  if (fs.existsSync(loaderPath)) {
+    let loaderSrc = fs.readFileSync(loaderPath, 'utf8');
+    if (!loaderSrc.includes('config.retroarchDefaults')) {
+      loaderSrc = loaderSrc.replace(
+        'config.defaultOptions = window.EJS_defaultOptions;',
+        'config.defaultOptions = window.EJS_defaultOptions;\n    config.retroarchDefaults = window.EJS_retroarchDefaults;'
+      );
+      fs.writeFileSync(loaderPath, loaderSrc, 'utf8');
+    }
+  }
+
+  const compressionPath = path.join(ejsTargetData, 'src', 'compression.js');
+  if (fs.existsSync(compressionPath)) {
+    let compSrc = fs.readFileSync(compressionPath, 'utf8');
+    if (!compSrc.includes('worker.terminate()')) {
+      compSrc = compSrc.replace(
+        'const worker = new Worker(URL.createObjectURL(file));',
+        'const workerUrl = URL.createObjectURL(file);\n            const worker = new Worker(workerUrl);\n            const cleanup = () => { try { worker.terminate(); } catch {} try { URL.revokeObjectURL(workerUrl); } catch {} };'
+      );
+      compSrc = compSrc.replace(
+        'if (data.data.t === 1) {\n                    callback(files);\n                }',
+        'if (data.data.t === 1) {\n                    cleanup();\n                    callback(files);\n                }'
+      );
+      fs.writeFileSync(compressionPath, compSrc, 'utf8');
+    }
+  }
+
+  const gameMgrPath = path.join(ejsTargetData, 'src', 'GameManager.js');
+  if (fs.existsSync(gameMgrPath)) {
+    let gmSrc = fs.readFileSync(gameMgrPath, 'utf8');
+    if (!gmSrc.includes('retroarchDefaults')) {
+      gmSrc = gmSrc.replace(
+        'let cfg = "autosave_interval = 60\\n" +\n            "screenshot_directory = \\"/\\"\\n" +\n            "block_sram_overwrite = false\\n" +\n            "video_gpu_screenshot = false\\n" +\n            "audio_latency = 64\\n" +\n            "video_top_portrait_viewport = true\\n" +\n            "video_vsync = true\\n"',
+        'const raDefaults = (this.EJS && this.EJS.config && this.EJS.config.retroarchDefaults) || {};\n        const autosaveInterval = raDefaults.autosave_interval !== undefined ? raDefaults.autosave_interval : 300;\n        const audioLatency = raDefaults.audio_latency !== undefined ? raDefaults.audio_latency : 64;\n        const videoVsync = raDefaults.video_vsync !== undefined ? raDefaults.video_vsync : true;\n        let cfg = `autosave_interval = ${autosaveInterval}\\n` +\n            "screenshot_directory = \\"/\\"\\n" +\n            "block_sram_overwrite = false\\n" +\n            "video_gpu_screenshot = false\\n" +\n            `audio_latency = ${audioLatency}\\n` +\n            "video_top_portrait_viewport = true\\n" +\n            `video_vsync = ${videoVsync ? "true" : "false"}\\n`'
+      );
+      fs.writeFileSync(gameMgrPath, gmSrc, 'utf8');
+    }
+  }
+
+  const emuPath = path.join(ejsTargetData, 'src', 'emulator.js');
+  if (fs.existsSync(emuPath)) {
+    let emuSrc = fs.readFileSync(emuPath, 'utf8');
+    if (!emuSrc.includes('/* dpz-core-defaults */')) {
+      emuSrc = emuSrc.replace(
+        'return "";\n    }\n    loadSettings()',
+        '/* dpz-core-defaults */\n        if (this.config.defaultOptions) {\n            let rv = "";\n            for (const k in this.config.defaultOptions) {\n                let value = isNaN(this.config.defaultOptions[k]) ? `"${this.config.defaultOptions[k]}"` : this.config.defaultOptions[k];\n                rv += `${k} = ${value}\\n`;\n            }\n            return rv;\n        }\n        return "";\n    }\n    loadSettings()'
+      );
+      emuSrc = emuSrc.replace(
+        '}).then(() => {\n                    let isoFile = null;',
+        '}).then(() => {\n                    data = null;\n                    let isoFile = null;'
+      );
+      fs.writeFileSync(emuPath, emuSrc, 'utf8');
+    }
+  }
+
   // Bundle the 8 runtime scripts listed in loader.js into emulator.min.js
   // Keeping emulator.min.js present ensures EJS_DEBUG_XX stays false so IndexedDB caching works.
   const bundleTmp = path.join(ejsTargetData, '.emulator.bundle.tmp.js');
   const minJsTarget = path.join(ejsTargetData, 'emulator.min.js');
   const combinedSource = RUNTIME_SCRIPT_ORDER.map((file) => {
-    const p = path.join(ejsSourceData, 'src', file);
+    const p = path.join(ejsTargetData, 'src', file);
     if (!fs.existsSync(p)) {
       throw new Error(`Missing EmulatorJS source script: ${p}`);
     }

@@ -826,6 +826,7 @@ class EmulatorJS {
                         fileNames.push(fileName);
                     }
                 }).then(() => {
+                    data = null;
                     let isoFile = null;
                     let supportedFile = null;
                     let cueFile = null;
@@ -4202,6 +4203,15 @@ class EmulatorJS {
             } catch(e) {
                 console.warn("Could not load previous settings", e);
             }
+        }
+        /* dpz-core-defaults */
+        if (this.config.defaultOptions) {
+            let rv = "";
+            for (const k in this.config.defaultOptions) {
+                let value = isNaN(this.config.defaultOptions[k]) ? `"${this.config.defaultOptions[k]}"` : this.config.defaultOptions[k];
+                rv += `${k} = ${value}\n`;
+            }
+            return rv;
         }
         return "";
     }

@@ -101,6 +101,7 @@
     config.cacheLimit = window.EJS_CacheLimit;
     config.cheats = window.EJS_cheats;
     config.defaultOptions = window.EJS_defaultOptions;
+    config.retroarchDefaults = window.EJS_retroarchDefaults;
     config.gamePatchUrl = window.EJS_gamePatchUrl;
     config.gameParentUrl = window.EJS_gameParentUrl;
     config.netplayUrl = window.EJS_netplayServer;

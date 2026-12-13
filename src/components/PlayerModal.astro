@@ -358,7 +358,7 @@ const nokiaKeys = [
           </button>
         </div>
 
-        <!-- Core, Mic & Desktop Controller Toggle -->
+        <!-- Core, Perf, Mic & Desktop Controller Toggle -->
         <div class="flex items-center gap-1.5 shrink-0">
           <select
             id="nds-core-select"
@@ -367,6 +367,16 @@ const nokiaKeys = [
           >
             <option value="desmume2015">DeSmuME 2015 (Fast / No BIOS)</option>
             <option value="melonds">melonDS (Accurate)</option>
+          </select>
+          <select
+            id="nds-perf-select"
+            class="bg-[#292929] text-[#ffffff] text-[11px] font-medium px-2 py-1 rounded-[7px] border border-white/10 focus:outline-none focus:border-[#0075ff] cursor-pointer"
+            title="NDS Speed & Frameskip Profile (smooths >60MB & heavy 3D games)"
+          >
+            <option value="auto">Auto Speed</option>
+            <option value="smooth">Smooth (Skip 1)</option>
+            <option value="turbo">Turbo (Skip 2)</option>
+            <option value="quality">Native (0 Skip)</option>
           </select>
 
           <button

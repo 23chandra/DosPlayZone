@@ -80,6 +80,7 @@ class EmulatorManager {
   private activeLaunchOptions: LaunchOptions | null = null;
   public currentSpeedMultiplier: number = 1.0;
   private ndsCore: 'desmume2015' | 'melonds' = 'desmume2015';
+  private ndsPerfMode: 'auto' | 'smooth' | 'turbo' | 'quality' = 'auto';
   private ndsLayout: string = 'top/bottom';
   private ndsPortraitLayout: string = 'top/bottom';
   private ndsLandscapeLayout: string = 'left/right';
@@ -1162,6 +1163,7 @@ class EmulatorManager {
     const playerFps = document.getElementById('player-fps');
     const playerRes = document.getElementById('player-res');
     const coreSelect = document.getElementById('nds-core-select') as HTMLSelectElement | null;
+    const perfSelect = document.getElementById('nds-perf-select') as HTMLSelectElement | null;
 
     overlay?.classList.add('hidden');
     this.lastNdsStateBytes = options.stateBytes || null;
@@ -1169,12 +1171,16 @@ class EmulatorManager {
 
     let savedCore: 'desmume2015' | 'melonds' = 'desmume2015';
     let savedLayout = 'top/bottom';
+    let savedPerf: 'auto' | 'smooth' | 'turbo' | 'quality' = 'auto';
     try {
       const storedCore = localStorage.getItem(STORAGE_KEYS.ndsCore);
       if (storedCore === 'melonds' || storedCore === 'desmume2015') savedCore = storedCore;
       const storedLayout = localStorage.getItem(STORAGE_KEYS.ndsLayout);
       if (storedLayout) savedLayout = storedLayout;
+      savedPerf = this.normalizeNdsPerfMode(localStorage.getItem(STORAGE_KEYS.ndsPerfMode));
     } catch {}
+    this.ndsPerfMode = savedPerf;
+    if (perfSelect) perfSelect.value = savedPerf;
 
     const isMobile = this.isNdsMobileDevice();
     const isLandscape = typeof window !== 'undefined' && window.innerWidth > window.innerHeight;
@@ -1302,13 +1308,9 @@ class EmulatorManager {
               }
             }
           }
-          const merged = new Uint8Array(loadedBytes);
-          let offset = 0;
-          for (const chunk of chunks) {
-            merged.set(chunk, offset);
-            offset += chunk.length;
-          }
-          romData = ensureFileWithExt(new Blob([merged.buffer]), urlFileName);
+          // Stream chunks directly into Blob to avoid duplicating 100+ MB buffers in JS heap
+          romData = ensureFileWithExt(new Blob(chunks as BlobPart[]), urlFileName);
+          chunks.length = 0;
         } else {
           const buf = await response.arrayBuffer();
           romData = ensureFileWithExt(new Blob([buf]), urlFileName);
@@ -1372,6 +1374,8 @@ class EmulatorManager {
       if (!msg || typeof msg !== 'object') return;
 
       if (msg.type === 'nds-player-ready') {
+        const currentRom = romData;
+        const romSizeBytes = currentRom ? currentRom.size : 0;
         ndsFrame.contentWindow?.postMessage(
           {
             type: 'nds-boot',
@@ -1379,15 +1383,19 @@ class EmulatorManager {
               title: options.title,
               gameId: options.gameId || options.title,
               core: this.ndsCore,
+              perfMode: this.ndsPerfMode,
+              romSizeBytes,
               layout: this.ndsLayout,
               volume: this.isMuted ? 0 : this.masterVolume,
-              romData,
+              romData: currentRom,
               keybindings: getActiveKeybindings().nds,
               stateBytes: options.stateBytes || null,
             },
           },
           window.location.origin
         );
+        // Release parent reference so large >60MB ROM blobs aren't retained twice
+        romData = null;
       } else if (msg.type === 'nds-ready') {
         loader?.classList.add('hidden');
       } else if (msg.type === 'nds-started') {
@@ -1482,6 +1490,39 @@ class EmulatorManager {
       this.setSpeed(speeds[idx + 1]);
     } else if (direction === 'down' && idx > 0) {
       this.setSpeed(speeds[idx - 1]);
+    }
+  }
+
+  private normalizeNdsPerfMode(value: string | null | undefined): 'auto' | 'smooth' | 'turbo' | 'quality' {
+    if (value === 'smooth' || value === 'turbo' || value === 'quality') return value;
+    return 'auto';
+  }
+
+  private applyNdsPerfMode(mode: 'auto' | 'smooth' | 'turbo' | 'quality', notify: boolean) {
+    this.ndsPerfMode = mode;
+    try {
+      localStorage.setItem(STORAGE_KEYS.ndsPerfMode, mode);
+    } catch {}
+    const playerSelect = document.getElementById('nds-perf-select') as HTMLSelectElement | null;
+    if (playerSelect && playerSelect.value !== mode) playerSelect.value = mode;
+    const defaultSelect = document.getElementById('nds-default-perf-select') as HTMLSelectElement | null;
+    if (defaultSelect && defaultSelect.value !== mode) defaultSelect.value = mode;
+
+    if (this.activeSystem === 'nds') {
+      const ndsFrame = document.getElementById('nds-frame') as HTMLIFrameElement | null;
+      ndsFrame?.contentWindow?.postMessage(
+        { type: 'nds-set-perf-mode', mode },
+        window.location.origin
+      );
+    }
+    if (notify) {
+      const labels: Record<'auto' | 'smooth' | 'turbo' | 'quality', string> = {
+        auto: 'Auto (Smooth >32MB & 3D)',
+        smooth: 'Smooth (Frameskip 1)',
+        turbo: 'Turbo (Max Speed — Skip 2)',
+        quality: 'Native Quality (0 Skip)',
+      };
+      this.showToast(`NDS Performance: ${labels[mode]}`);
     }
   }
 
@@ -2057,6 +2098,11 @@ class EmulatorManager {
         this.showToast(`Switching NDS core to ${nextCore === 'melonds' ? 'melonDS' : 'DeSmuME 2015'}...`);
         await this.launchGame({ ...this.activeLaunchOptions, core: nextCore });
       }
+    });
+
+    const ndsPerfSelect = document.getElementById('nds-perf-select') as HTMLSelectElement | null;
+    ndsPerfSelect?.addEventListener('change', () => {
+      this.applyNdsPerfMode(this.normalizeNdsPerfMode(ndsPerfSelect.value), true);
     });
 
     // Pointer-capture multi-touch hold binder (used for L, R, SELECT, START, Mic, and Desktop PC buttons)
@@ -3203,9 +3249,10 @@ class EmulatorManager {
       );
     });
 
-    // Default NDS Core & Screen Layout Preferences
+    // Default NDS Core, Screen Layout & Performance Profile Preferences
     const ndsDefaultCoreSelect = document.getElementById('nds-default-core-select') as HTMLSelectElement | null;
     const ndsDefaultLayoutSelect = document.getElementById('nds-default-layout-select') as HTMLSelectElement | null;
+    const ndsDefaultPerfSelect = document.getElementById('nds-default-perf-select') as HTMLSelectElement | null;
     try {
       const savedCore = localStorage.getItem(STORAGE_KEYS.ndsCore);
       if (ndsDefaultCoreSelect && (savedCore === 'melonds' || savedCore === 'desmume2015')) {
@@ -3217,6 +3264,9 @@ class EmulatorManager {
         ndsDefaultLayoutSelect.value = savedLayout;
         this.ndsLayout = savedLayout;
       }
+      const savedPerf = this.normalizeNdsPerfMode(localStorage.getItem(STORAGE_KEYS.ndsPerfMode));
+      this.ndsPerfMode = savedPerf;
+      if (ndsDefaultPerfSelect) ndsDefaultPerfSelect.value = savedPerf;
     } catch {}
 
     ndsDefaultCoreSelect?.addEventListener('change', () => {
@@ -3235,6 +3285,10 @@ class EmulatorManager {
         localStorage.setItem(STORAGE_KEYS.ndsLayout, val);
       } catch {}
       this.showToast(`Default NDS layout: ${val}`);
+    });
+
+    ndsDefaultPerfSelect?.addEventListener('change', () => {
+      this.applyNdsPerfMode(this.normalizeNdsPerfMode(ndsDefaultPerfSelect.value), true);
     });
 
     // CRT Choice Buttons (Scanlines, Clean HD, Green Phosphor)

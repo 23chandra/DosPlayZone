@@ -137,13 +137,17 @@ class EJS_GameManager {
         } catch(e) {}
     }
     getRetroArchCfg() {
-        let cfg = "autosave_interval = 60\n" +
+        const raDefaults = (this.EJS && this.EJS.config && this.EJS.config.retroarchDefaults) || {};
+        const autosaveInterval = raDefaults.autosave_interval !== undefined ? raDefaults.autosave_interval : 300;
+        const audioLatency = raDefaults.audio_latency !== undefined ? raDefaults.audio_latency : 64;
+        const videoVsync = raDefaults.video_vsync !== undefined ? raDefaults.video_vsync : true;
+        let cfg = `autosave_interval = ${autosaveInterval}\n` +
             "screenshot_directory = \"/\"\n" +
             "block_sram_overwrite = false\n" +
             "video_gpu_screenshot = false\n" +
-            "audio_latency = 64\n" +
+            `audio_latency = ${audioLatency}\n` +
             "video_top_portrait_viewport = true\n" +
-            "video_vsync = true\n" +
+            `video_vsync = ${videoVsync ? "true" : "false"}\n` +
             "video_smooth = false\n" +
             "fastforward_ratio = 3.0\n" +
             "slowmotion_ratio = 3.0\n" +
