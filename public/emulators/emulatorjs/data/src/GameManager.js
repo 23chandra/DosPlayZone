@@ -141,11 +141,13 @@ class EJS_GameManager {
         const autosaveInterval = raDefaults.autosave_interval !== undefined ? raDefaults.autosave_interval : 300;
         const audioLatency = raDefaults.audio_latency !== undefined ? raDefaults.audio_latency : 64;
         const videoVsync = raDefaults.video_vsync !== undefined ? raDefaults.video_vsync : true;
+        const audioSync = raDefaults.audio_sync !== undefined ? raDefaults.audio_sync : false;
         let cfg = `autosave_interval = ${autosaveInterval}\n` +
             "screenshot_directory = \"/\"\n" +
             "block_sram_overwrite = false\n" +
             "video_gpu_screenshot = false\n" +
             `audio_latency = ${audioLatency}\n` +
+            `audio_sync = ${audioSync ? "true" : "false"}\n` +
             "video_top_portrait_viewport = true\n" +
             `video_vsync = ${videoVsync ? "true" : "false"}\n` +
             "video_smooth = false\n" +

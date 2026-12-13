@@ -101,7 +101,7 @@
             edgeMark: 'disabled',
             lineHack: 'disabled',
             loadToMemory: loadToMem,
-            vsync: false,
+            vsync: true,
             audioLatency: 192,
             melondsBitrate: '10-bit',
             melondsInterp: 'None',
@@ -116,7 +116,7 @@
             edgeMark: 'disabled',
             lineHack: 'disabled',
             loadToMemory: loadToMem,
-            vsync: false,
+            vsync: true,
             audioLatency: 160,
             melondsBitrate: '10-bit',
             melondsInterp: 'None',
@@ -131,11 +131,21 @@
           edgeMark: 'disabled',
           lineHack: isLargeRom ? 'disabled' : 'enabled',
           loadToMemory: loadToMem,
-          vsync: false,
+          vsync: true,
           audioLatency: isLargeRom || mobile ? 144 : 112,
           melondsBitrate: '10-bit',
           melondsInterp: 'None',
         };
+      }
+
+      function resumeEmulatorAudio() {
+        try {
+          const al = window.EJS_emulator?.gameManager?.Module?.AL;
+          const ctx = al?.currentCtx?.audioCtx;
+          if (ctx && ctx.state === 'suspended' && typeof ctx.resume === 'function') {
+            ctx.resume().catch(() => {});
+          }
+        } catch {}
       }
 
       function applyPerformanceProfile(mode) {
@@ -401,6 +411,7 @@
         window.EJS_retroarchDefaults = {
           autosave_interval: 300,
           audio_latency: perf.audioLatency,
+          audio_sync: false,
           video_vsync: perf.vsync,
         };
 
@@ -498,6 +509,10 @@
               discoverLayoutCoreOption();
               applyScreenLayout(currentLayout);
               applyPerformanceProfile(currentPerfMode);
+              resumeEmulatorAudio();
+              ['pointerdown', 'touchstart', 'keydown'].forEach((evt) => {
+                window.addEventListener(evt, resumeEmulatorAudio, { capture: true, passive: true });
+              });
               // Drop JS reference to large ROM blob once loaded into core memory
               window.EJS_gameUrl = null;
               if (emu.config) emu.config.gameUrl = null;
@@ -547,6 +562,7 @@
             applyPerformanceProfile(msg.mode);
             break;
           case 'nds-set-volume':
+            resumeEmulatorAudio();
             if (emu && typeof emu.setVolume === 'function') {
               emu.setVolume(Number(msg.volume));
             }
@@ -555,6 +571,7 @@
             applySpeed(msg.speed);
             break;
           case 'nds-input':
+            resumeEmulatorAudio();
             if (emu && emu.gameManager && typeof emu.gameManager.simulateInput === 'function') {
               emu.gameManager.simulateInput(0, Number(msg.buttonIndex), msg.pressed ? 1 : 0);
             }

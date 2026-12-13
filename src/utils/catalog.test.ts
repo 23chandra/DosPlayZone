@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import allGames, { getGamesBySystem, ndsGames, javaGames } from '../data/index';
 import {
   filterAndSortGames,
@@ -35,6 +37,15 @@ test('catalog contains valid Nintendo DS and Java (J2ME) games with unique IDs a
     gta.romUrl && gta.romUrl.includes('grand-theft-auto-chinatown-wars-europe') && gta.romUrl.endsWith('.zip'),
     'gta-chinatown-wars-nds should point to Archive.org ZIP ROM URL'
   );
+
+  const imyours = ndsGames.filter((g) => g.romUrl?.startsWith('https://cors.archive.org/cors/imyours_202105/'));
+  assert.equal(imyours.length, 60, 'All 60 imyours_202105 NDS ROMs should be configured for instant browser download');
+  for (const g of imyours) {
+    assert.equal(g.requiresRom, false, `${g.id} must have requiresRom: false`);
+    assert.ok(g.romUrl?.endsWith('.nds'), `${g.id} romUrl should point to a .nds file`);
+    const coverPath = path.join(process.cwd(), 'public', g.coverImage.replace(/^\//, ''));
+    assert.ok(fs.existsSync(coverPath), `Missing cover image for ${g.id}: ${coverPath}`);
+  }
 
   const bounce = allGames.find((g) => g.id === 'bounce-tales');
   assert.ok(bounce, 'bounce-tales should exist');
